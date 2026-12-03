@@ -1,0 +1,73 @@
+{
+  "manifestVersion": 2,
+  "id": "sop-progress",
+  "name": "SOP 进度",
+  "version": "0.1.0",
+  "description": "SOP 泳道图进度面板：读 desk.py 的 进度.json 着色，轮到你的步骤给出清单，全勾后替你把那句话发给制片。",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "sop",
+        "title": "SOP 进度",
+        "icon": "layers",
+        "entry": "src/panel/main.ts"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "sop-status",
+        "text": "SOP",
+        "icon": "layers",
+        "tone": "neutral",
+        "tooltip": "SOP 进度：打开右侧栏的「SOP 进度」面板"
+      }
+    ],
+    "settings": [
+      {
+        "key": "countdown",
+        "title": "全勾后几秒自动发给制片",
+        "description": "倒计时内可以撤销。填 0 表示不自动发，只显示「发送」按钮。",
+        "type": "integer",
+        "default": 3,
+        "minimum": 0,
+        "maximum": 30
+      },
+      {
+        "key": "interval",
+        "title": "几秒检查一次 进度.json",
+        "type": "integer",
+        "default": 5,
+        "minimum": 2,
+        "maximum": 120
+      },
+      {
+        "key": "python",
+        "title": "Python 3 路径",
+        "description": "运行调度脚本用。留空时依次找 /opt/homebrew/bin、/usr/local/bin、/usr/bin 里的 python3。",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "orcaCli",
+        "title": "orca 命令路径",
+        "description": "给制片发消息用。留空时用 /Applications/Orca.app/Contents/Resources/bin/orca。",
+        "type": "string",
+        "default": ""
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ]
+}

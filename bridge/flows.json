@@ -1,0 +1,17 @@
+{
+  "课程": {
+    "scripts": "~/.agents/skills/课程调度/scripts",
+    "chart": "~/.agents/skills/bot-team-build/kit/flowchart.py"
+  },
+  "商单": {
+    "scripts": "~/.agents/skills/商单调度/scripts",
+    "chart": "~/path/to/商单/flowchart.py",
+    "me": "我",
+    "boss": "制片",
+    "client": "甲方"
+  },
+  "内容": {
+    "scripts": "~/.agents/skills/内容调度/scripts",
+    "chart": "~/.agents/skills/bot-team-build/kit/flowchart.py"
+  }
+}

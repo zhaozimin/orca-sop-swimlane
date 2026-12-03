@@ -1,0 +1,715 @@
+<!doctype html>
+<!--
+  [INPUT]: 由 build.py 注入原 SOP 页面的泳道图 SVG、配色变量、两套 STEPS 数据
+  [OUTPUT]: SOP 插件方案页（静态、可交互演示）
+  [POS]: docs/方案 的模板。改文案改这里，再运行 build.py；不要直接改 方案.html
+  [PROTOCOL]: 变更时更新此头部，然后检查 CLAUDE.md
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOP 进度插件方案</title>
+<style>
+/* ===== 原 SOP 页面的配色与泳道图样式（原样搬来，保证 1:1） ===== */
+
+/* 版式：通告单。左侧目录，右侧正文；红色只给“必须由我拍板”的关卡 */
+:root{
+  --ground:#EEF2F1; --sheet:#FFFFFF; --ink:#15211F; --dim:#586663; --line:#D3DBD8; --soft:#E4EAE8;
+  --key:#0B5F6B; --key-soft:#DCEBEC; --gate:#D21A29; --gate-soft:#FBE5E6; --ok:#2B6E3F; --warn:#8A5A00; --warn-soft:#FAEFD6;
+  --code:#F4F7F6; --mine:#FFF3D6; --mine-line:#A86A00;
+  --sans:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --display:"Songti SC","STSong","Noto Serif SC",serif;
+  --mono:"SF Mono",ui-monospace,Menlo,"PingFang SC",monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --ground:#101716; --sheet:#182120; --ink:#E6EDEB; --dim:#9AA9A5; --line:#2E3B39; --soft:#22302D;
+  --key:#6CC5D1; --key-soft:#16343A; --gate:#FF6B76; --gate-soft:#3B191D; --ok:#7CCB92; --warn:#E9B850; --warn-soft:#352A12;
+  --code:#131B1A; --mine:#33290F; --mine-line:#C98A1B; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --ground:#101716; --sheet:#182120; --ink:#E6EDEB; --dim:#9AA9A5; --line:#2E3B39; --soft:#22302D;
+  --key:#6CC5D1; --key-soft:#16343A; --gate:#FF6B76; --gate-soft:#3B191D; --ok:#7CCB92; --warn:#E9B850; --warn-soft:#352A12;
+  --code:#131B1A; --mine:#33290F; --mine-line:#C98A1B; color-scheme:dark}
+
+/* ---- 流程图 ---- */
+.hub{border:0;background:none}.hub .lt{font-size:13px}.hb{fill:var(--sheet);stroke:var(--key);stroke-width:1.5}.hb.mine{fill:var(--mine);stroke:var(--mine-line);stroke-width:2.5}.hb.main{fill:var(--key-soft);stroke-width:2.5}.ht{font-size:22px;font-weight:800;fill:var(--ink)}.hs{font-size:14px;fill:var(--dim)}.hs.b{font-weight:700;fill:var(--ink)}
+.top{max-width:1440px;margin:0 auto 20px}
+.key{display:flex;flex-wrap:wrap;gap:6px 22px;list-style:none;padding:0;margin:14px 0 4px;font-size:13px}
+.key li{display:flex;align-items:center;gap:7px;margin:0}
+.k{width:22px;height:14px;border-radius:3px;border:1.5px solid var(--line);background:var(--sheet)}
+.k.me{background:var(--mine);border-color:var(--mine-line)}.k.bot{border-color:var(--key)}.k.gate{background:var(--gate);border-color:var(--gate)}
+.k.client{border-style:dashed;border-color:var(--dim)}.k.par{background:var(--key-soft);border-color:var(--key-soft)}
+.k.back{height:0;border:0;border-top:2px dashed var(--gate);background:none;border-radius:0}
+.hint{margin:4px 0 12px;font-size:14px;color:var(--dim);max-width:none}
+.flow{border:1px solid var(--line);background:var(--sheet)}
+.flow svg{display:block;width:100%;height:auto;font-family:var(--sans)}
+.heads{position:sticky;top:0;z-index:5;display:grid;background:var(--ink)}
+.heads button{min-width:0;border:0;background:none;color:var(--ground);font:600 15px var(--sans);padding:11px 2px;cursor:pointer}
+.heads button:hover,.heads button.on{background:var(--key);color:var(--sheet)}
+.heads button.mine{background:var(--mine-line);color:#fff}
+.ph{fill:transparent}.ph:nth-of-type(odd){fill:color-mix(in srgb,var(--soft) 55%,transparent)}.ph.par{fill:var(--key-soft)}
+.pn{font-size:14px;font-weight:700;fill:var(--dim)}
+.ln{stroke:var(--line);stroke-width:1}.me-lane{fill:var(--mine);opacity:.45}
+.e{fill:none;stroke-width:1.7}.e.go{stroke:var(--ink)}.e.back{stroke:var(--gate);stroke-dasharray:5 4}
+.mk.go{fill:var(--ink)}.mk.back{fill:var(--gate)}
+.lb{fill:var(--sheet);stroke:var(--line)}.lt{font-size:11.5px;fill:var(--ink)}.lt.back{fill:var(--gate)}
+.bar{fill:var(--key)}.brt{font-size:13.5px;font-weight:700;fill:var(--sheet)}
+.n{cursor:pointer;font-weight:400}.n.gate{font-weight:400}.n .box{fill:var(--sheet);stroke:var(--key);stroke-width:1.5}
+.n .ft{fill:var(--soft)}.n .bd{fill:var(--key)}.n .bt{fill:var(--sheet);font-size:11.5px;font-weight:700}
+.n .tt{font-size:13px;font-weight:700;fill:var(--ink)}.n .hw{font-size:11.5px;fill:var(--dim)}
+.n .fo{font-size:11px;fill:var(--dim)}.n .fr{font-size:11px;font-weight:700;fill:var(--key)}
+.n.me .box{fill:var(--mine);stroke:var(--mine-line)}.n.me .ft{fill:color-mix(in srgb,var(--mine-line) 20%,var(--sheet))}.n.me .bd{fill:var(--mine-line)}.n.me .bt{fill:#fff}
+.n.gate .box{fill:var(--gate-soft);stroke:var(--gate);stroke-width:2.5}.n.gate .ft{fill:color-mix(in srgb,var(--gate) 18%,var(--sheet))}.n.gate .bd{fill:var(--gate)}.n.gate .fr{fill:var(--gate)}
+.n.client .box{stroke:var(--dim);stroke-dasharray:4 3}
+.n:hover .box,.n.sel .box{stroke-width:3}.n:focus-visible{outline:3px solid var(--key);outline-offset:2px}
+.flow.only .n,.flow.only .e,.flow.only .lb,.flow.only .lt{opacity:.16}.flow.only .n.hit{opacity:1}
+
+
+/* ===== 本方案页 ===== */
+:root{--done:#2B8A3E;--done-soft:#CDEBD5;--act:#D21A29;--act-soft:#F7CFD2}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--done:#7CCB92;--done-soft:#1E3B27;--act:#FF6B76;--act-soft:#4A1D22}}
+:root[data-theme="dark"]{--done:#7CCB92;--done-soft:#1E3B27;--act:#FF6B76;--act-soft:#4A1D22}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:15px/1.75 var(--sans);padding:32px max(16px,env(safe-area-inset-left,0px)) 96px}
+.page{max-width:1440px;margin:0 auto}
+h1{font-family:var(--display);font-weight:900;font-size:36px;line-height:1.25;margin:0 0 10px}
+h2{font-family:var(--display);font-weight:900;font-size:25px;line-height:1.35;margin:64px 0 14px;padding-top:14px;border-top:2px solid var(--ink)}
+h3{font-size:17px;margin:26px 0 8px}
+p,li{max-width:74ch}
+.lede{color:var(--dim);margin:0;max-width:80ch}
+code{font:13px/1.5 var(--mono);background:var(--code);border:1px solid var(--line);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:18px}
+.grid2>div{background:var(--sheet);padding:16px 20px}
+.grid2 b{display:block;color:var(--key);font-size:13px;margin-bottom:4px}
+.grid2 p{margin:0}
+.note{background:var(--warn-soft);border:1px solid var(--line);padding:12px 16px;margin:14px 0}
+.note p{margin:0}
+
+/* ---- 模拟 Orca 窗口 ---- */
+.win{margin-top:18px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--sheet);box-shadow:0 10px 36px rgba(0,0,0,.12)}
+.bar0{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--soft);border-bottom:1px solid var(--line);font-size:12.5px;color:var(--dim)}
+.dots i{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--line);margin-right:5px}
+.split{display:grid;grid-template-columns:minmax(300px,0.8fr) 6px minmax(0,1.5fr);height:min(820px,88vh)}
+.gutter{background:var(--line)}
+.chat{display:flex;flex-direction:column;min-width:0;min-height:0}
+.chat header,.side header{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:700;font-size:14px}
+.ava{width:26px;height:26px;border-radius:50%;background:var(--key);color:var(--sheet);display:grid;place-items:center;font-size:13px}
+.ava.me{background:var(--mine-line)}
+.log{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.msg{display:flex;gap:8px;align-items:flex-start;max-width:100%}
+.msg.mine{flex-direction:row-reverse}
+.bub{background:var(--soft);padding:8px 12px;border-radius:8px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;max-width:86%}
+.msg.mine .bub{background:var(--mine);border:1px solid var(--mine-line)}
+.bub small{display:block;color:var(--dim);font-size:11.5px;margin-top:4px}
+.msg.new .bub{animation:pop .4s ease}
+@keyframes pop{from{transform:translateY(6px);opacity:0}}
+.input{margin:10px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;color:var(--dim);font-size:13px}
+
+.side{display:flex;flex-direction:column;min-width:0;min-height:0}
+.side header{justify-content:space-between;flex-wrap:wrap;gap:8px}
+.tabs{display:flex;gap:4px}
+.tabs button,.tool button{font:600 13px var(--sans);border:1px solid var(--line);background:var(--sheet);color:var(--ink);padding:4px 12px;border-radius:5px;cursor:pointer}
+.tabs button.on{background:var(--ink);color:var(--ground);border-color:var(--ink)}
+.proj{font-weight:400;font-size:13px;color:var(--dim)}
+.prog{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--dim);font-weight:400}
+.meter{width:120px;height:6px;border-radius:3px;background:var(--soft);overflow:hidden}
+.meter i{display:block;height:100%;width:100%;background:var(--done);transform-origin:left;transition:transform .4s}
+.tool{display:flex;gap:6px;padding:6px 12px;border-bottom:1px solid var(--line);align-items:center;font-size:12.5px;color:var(--dim)}
+.tool .sp{flex:1}
+.leg{display:flex;gap:12px;align-items:center}
+.leg span{display:inline-flex;gap:5px;align-items:center}
+.leg i{width:14px;height:10px;border-radius:2px;display:inline-block}
+.canvas{flex:1;overflow:auto;min-height:0}
+.canvas .flow{border:0}
+.canvas.full .flow{width:1180px}
+.canvas.full .flow.sd{width:1400px}
+
+/* ---- 状态着色：覆盖原图的类型色 ---- */
+.flow.live .n,.flow.live .e,.flow.live .lb,.flow.live .lt{transition:opacity .3s}
+.flow.live .n.st-todo{opacity:.34;filter:grayscale(.85)}
+.flow.live .e,.flow.live .lb,.flow.live .lt{opacity:.55}
+.flow.live .n.st-done .box{fill:var(--done-soft);stroke:var(--done);stroke-width:2.5}
+.flow.live .n.st-done .ft{fill:color-mix(in srgb,var(--done) 22%,var(--sheet))}
+.flow.live .n.st-done .bd{fill:var(--done)}
+.flow.live .n.st-done .fr{fill:var(--done)}
+.flow.live .n.st-act .box{fill:var(--act-soft);stroke:var(--act);stroke-width:3.5}
+.flow.live .n.st-act .ft{fill:color-mix(in srgb,var(--act) 24%,var(--sheet))}
+.flow.live .n.st-act .bd{fill:var(--act)}
+.flow.live .n.st-act .fr{fill:var(--act)}
+.flow.live .n.st-act .box{animation:breathe 1.8s ease-in-out infinite}
+@keyframes breathe{50%{stroke-width:1.5}}
+.flow.live .n.sel .box{stroke:var(--ink);stroke-width:4}
+.flow.live .tag{font-size:11px;font-weight:800}
+.flow.live .tagbg.done{fill:var(--done)}.flow.live .tagbg.act{fill:var(--act)}
+.flow.live .tag{fill:#fff}
+@media (prefers-reduced-motion:reduce){.flow.live .n.st-act .box{animation:none}}
+
+/* ---- 步骤卡（面板底部） ---- */
+.card{border-top:2px solid var(--ink);background:var(--sheet);padding:12px 16px 14px;max-height:46%;overflow:auto;font-size:13.5px;line-height:1.6}
+.card h4{margin:0 0 2px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:10px;border:1px solid var(--line);color:var(--dim)}
+.pill.done{background:var(--done);border-color:var(--done);color:#fff}
+.pill.act{background:var(--act);border-color:var(--act);color:#fff}
+.card .who{color:var(--dim);font-size:12.5px;margin:0 0 8px}
+.chk{list-style:none;padding:0;margin:6px 0 10px}
+.chk li{display:flex;gap:9px;align-items:flex-start;padding:5px 0;border-bottom:1px dashed var(--line);margin:0;max-width:none}
+.chk input{margin-top:3px;width:16px;height:16px;accent-color:var(--done)}
+.chk .auto{font-size:11px;font-weight:700;color:var(--key);border:1px solid var(--key);border-radius:3px;padding:0 4px;margin-left:4px;white-space:nowrap}
+.chk li.ok span.t{color:var(--dim);text-decoration:line-through}
+.say{display:grid;gap:6px;margin:8px 0}
+.say label{display:flex;gap:6px;align-items:center;font-size:13px}
+.say input[type=text]{font:13px var(--sans);border:1px solid var(--line);background:var(--ground);color:var(--ink);padding:4px 8px;border-radius:4px;min-width:0;flex:1}
+.send{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--soft)}
+.send q{font-weight:700;quotes:"「" "」"}
+.send.armed{background:var(--done-soft);border:1px solid var(--done)}
+.send button{font:600 12.5px var(--sans);border:1px solid var(--ink);background:var(--sheet);color:var(--ink);padding:3px 10px;border-radius:4px;cursor:pointer}
+.dim{color:var(--dim)}
+
+/* ---- 数据流 ---- */
+.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;margin:18px 0;align-items:stretch}
+.pipe>div{background:var(--sheet);border:1px solid var(--line);padding:12px 14px;font-size:13px;line-height:1.6;position:relative}
+.pipe>div+div{margin-left:18px}
+.pipe>div+div::before{content:"→";position:absolute;left:-16px;top:50%;transform:translateY(-50%);color:var(--dim);font-weight:700}
+.pipe b{display:block;font-size:14px}
+.pipe .new{border:2px solid var(--key);background:var(--key-soft)}
+table{border-collapse:collapse;width:100%;font-size:13.5px;line-height:1.6;background:var(--sheet);border:1px solid var(--line)}
+th,td{padding:10px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{background:var(--soft);font-size:12.5px;font-weight:600;white-space:nowrap}
+.scroll{overflow-x:auto}
+.q{background:var(--sheet);border:1px solid var(--line);padding:14px 18px;margin:12px 0}
+.q h3{margin:0 0 6px}
+.q p{margin:4px 0}
+.q .rec{color:var(--key);font-weight:700}
+ol.steps li{margin:6px 0}
+
+@media (max-width:900px){
+  .split{grid-template-columns:minmax(0,1fr);height:auto}
+  .gutter{display:none}
+  .chat{height:360px;border-bottom:1px solid var(--line)}
+  .side{height:760px}
+  .grid2{grid-template-columns:minmax(0,1fr)}
+  .pipe{grid-template-columns:minmax(0,1fr)}
+  .pipe>div+div{margin:18px 0 0}
+  .pipe>div+div::before{content:"↓";left:50%;top:-17px;transform:none}
+  h1{font-size:28px}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<h1>SOP 进度插件方案</h1>
+<p class="lede">在 Orca 里一边和制片说话，一边看这节课（或这单商单）走到了哪一步。轮到你的步骤，面板给你一张勾选清单；全部勾完，插件替你把那句话发给制片，Bot 接着往下走。下方是可以点的演示。</p>
+
+<h2>一、我理解的你要什么</h2>
+<div class="grid2">
+  <div><b>分屏</b><p>一侧是 SOP 全流程，另一侧是和 Bot 的聊天。两边同时可见。</p></div>
+  <div><b>1:1 还原</b><p>课程、商单两套流程，与两份《Bot 团队方案》里的泳道图一模一样：同样的列、同样的节点、同样的箭头。</p></div>
+  <div><b>状态标识</b><p>已完成：打勾，背景变绿。进行中：变红。还没轮到的：变淡。</p></div>
+  <div><b>任务清单 → 自动推送</b><p>每个轮到你的步骤列出要做的事和要放好的文件。全部打勾，就代表准备好了，插件自动通知 Bot 做下一步。</p></div>
+</div>
+
+<h2>二、效果演示</h2>
+<p>这是 Orca 窗口的模拟。<b>试一下</b>：右侧点红色的「3 录制口播」，把清单勾完，3 秒后插件替你发出「第 6 课：录完了」，制片回信，下一步变红。顶部可切到「商单」。</p>
+
+<div class="win" id="win">
+  <div class="bar0"><span class="dots"><i></i><i></i><i></i></span>Orca · Bots</div>
+  <div class="split">
+    <section class="chat" aria-label="和制片的聊天">
+      <header><span class="ava">制</span>制片<span class="dim" style="font-weight:400;font-size:12px">Bot 聊天（Orca 原生）</span></header>
+      <div class="log" id="log"></div>
+      <div class="input">给制片发消息…（你照常可以手打）</div>
+    </section>
+    <div class="gutter"></div>
+    <section class="side" aria-label="SOP 进度面板">
+      <header>
+        <div class="tabs" id="tabs"><button data-f="课程" class="on">课程</button><button data-f="商单">商单</button></div>
+        <span class="proj" id="proj"></span>
+        <span class="prog"><span id="cnt"></span><span class="meter"><i id="meter"></i></span></span>
+      </header>
+      <div class="tool">
+        <span class="leg"><span><i style="background:var(--done)"></i>完成</span><span><i style="background:var(--act)"></i>进行中</span><span><i style="background:var(--line)"></i>未开始</span></span>
+        <span class="sp"></span>
+        <button id="zoom">原尺寸</button>
+      </div>
+      <div class="canvas" id="canvas">
+        <div data-flow="课程"><div class="flow live"><div class="heads" style="grid-template-columns:44fr repeat(6,168fr)"><span></span><button type="button" data-lane="0">制片</button><button type="button" data-lane="1">课程策划</button><button type="button" data-lane="2">审核</button><button type="button" data-lane="3" class=mine>我</button><button type="button" data-lane="4">动画师</button><button type="button" data-lane="5">剪辑师</button></div><svg viewBox="0 0 1052 1864" role="group" aria-label="全流程泳道图"><defs><marker id="m-go" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="mk go" d="M0 0L8 4L0 8Z"/></marker><marker id="m-back" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="mk back" d="M0 0L8 4L0 8Z"/></marker></defs><rect class="me-lane" x="548" y="0" width="168" height="1864"/><rect class="ph " x="0" y="6" width="1052" height="258"/><text class="pn" x="22" y="122" text-anchor="middle">每</text><text class="pn" x="22" y="139" text-anchor="middle">套</text><text class="pn" x="22" y="156" text-anchor="middle">课</text><rect class="ph " x="0" y="290" width="1052" height="116"/><text class="pn" x="22" y="344" text-anchor="middle">大</text><text class="pn" x="22" y="360" text-anchor="middle">纲</text><rect class="ph " x="0" y="432" width="1052" height="258"/><text class="pn" x="22" y="548" text-anchor="middle">逐</text><text class="pn" x="22" y="565" text-anchor="middle">字</text><text class="pn" x="22" y="582" text-anchor="middle">稿</text><rect class="ph par" x="0" y="716" width="1052" height="116"/><text class="pn" x="22" y="752" text-anchor="middle">录</text><text class="pn" x="22" y="770" text-anchor="middle">制</text><text class="pn" x="22" y="786" text-anchor="middle">脚</text><text class="pn" x="22" y="804" text-anchor="middle">本</text><rect class="ph " x="0" y="858" width="1052" height="400"/><text class="pn" x="22" y="1054" text-anchor="middle">粗</text><text class="pn" x="22" y="1070" text-anchor="middle">剪</text><rect class="ph " x="0" y="1284" width="1052" height="116"/><text class="pn" x="22" y="1338" text-anchor="middle">动</text><text class="pn" x="22" y="1354" text-anchor="middle">画</text><rect class="ph " x="0" y="1426" width="1052" height="400"/><text class="pn" x="22" y="1622" text-anchor="middle">收</text><text class="pn" x="22" y="1638" text-anchor="middle">尾</text><line class="ln" x1="44" y1="0" x2="44" y2="1864"/><line class="ln" x1="212" y1="0" x2="212" y2="1864"/><line class="ln" x1="380" y1="0" x2="380" y2="1864"/><line class="ln" x1="548" y1="0" x2="548" y2="1864"/><line class="ln" x1="716" y1="0" x2="716" y2="1864"/><line class="ln" x1="884" y1="0" x2="884" y2="1864"/>
+<path class="e go" d="M632 110L632 131Q632 138 625 138L135 138Q128 138 128 145L128 160" marker-end="url(#m-go)"/>
+<path class="e go" d="M128 252L128 273Q128 280 135 280L289 280Q296 280 296 287L296 302" marker-end="url(#m-go)"/>
+<path class="e go" d="M370 334L558 334" marker-end="url(#m-go)"/>
+<path class="e back" d="M558 364L370 364" marker-end="url(#m-back)"/><rect class="lb" x="441" y="355" width="46" height="18" rx="3"/><text class="lt back" x="464" y="368" text-anchor="middle">有意见</text>
+<path class="e go" d="M617 394L617 415Q617 422 624 422L625 422Q632 422 632 429L632 444" marker-end="url(#m-go)"/>
+<path class="e go" d="M558 490L538 490" marker-end="url(#m-go)"/>
+<path class="e go" d="M464 536L464 557Q464 564 471 564L625 564Q632 564 632 571L632 586" marker-end="url(#m-go)"/>
+<path class="e back" d="M632 586L632 580Q632 574 626 574L549 574Q542 574 542 567L542 439Q542 432 535 432L510 432Q504 432 504 438L504 444" marker-end="url(#m-back)"/><rect class="lb" x="500" y="423" width="46" height="18" rx="3"/><text class="lt back" x="523" y="436" text-anchor="middle">要重修</text>
+<path class="e go" d="M617 678L617 699Q617 706 624 706L625 706Q632 706 632 713L632 728" marker-end="url(#m-go)"/>
+<path class="e go" d="M647 678L647 699Q647 706 654 706L793 706Q800 706 800 713L800 728" marker-end="url(#m-go)"/><rect class="lb" x="694" y="697" width="58" height="18" rx="3"/><text class="lt go" x="724" y="710" text-anchor="middle">定稿快照</text>
+<path class="e go" d="M632 820L632 870" marker-end="url(#m-go)"/>
+<path class="e go" d="M632 962L632 1012" marker-end="url(#m-go)"/>
+<path class="e go" d="M706 1058L894 1058" marker-end="url(#m-go)"/>
+<path class="e go" d="M968 1104L968 1125Q968 1132 961 1132L639 1132Q632 1132 632 1139L632 1154" marker-end="url(#m-go)"/>
+<path class="e back" d="M632 1154L632 1148Q632 1142 638 1142L703 1142Q710 1142 710 1135L710 1007Q710 1000 717 1000L1002 1000Q1008 1000 1008 1006L1008 1012" marker-end="url(#m-back)"/><rect class="lb" x="842" y="991" width="35" height="18" rx="3"/><text class="lt back" x="859" y="1004" text-anchor="middle">重剪</text>
+<path class="e go" d="M632 1246L632 1267Q632 1274 639 1274L778 1274Q785 1274 785 1281L785 1296" marker-end="url(#m-go)"/>
+<path class="e go" d="M800 820L800 1267Q800 1274 807 1274L808 1274Q815 1274 815 1281L815 1296" marker-end="url(#m-go)"/><rect class="lb" x="780" y="1265" width="55" height="18" rx="3"/><text class="lt go" x="808" y="1278" text-anchor="middle">%% 镜头</text>
+<path class="e go" d="M726 1328L706 1328" marker-end="url(#m-go)"/>
+<path class="e back" d="M706 1358L726 1358" marker-end="url(#m-back)"/>
+<path class="e go" d="M647 394L647 403Q647 410 640 410L550 410Q543 410 543 417L543 1409Q543 1416 550 1416L625 1416Q632 1416 632 1423L632 1438" marker-end="url(#m-go)"/>
+<path class="e go" d="M632 1388L632 1397Q632 1404 639 1404L704 1404Q711 1404 711 1411L711 1551Q711 1558 718 1558L946 1558Q953 1558 953 1565L953 1580" marker-end="url(#m-go)"/>
+<path class="e go" d="M632 1530L632 1539Q632 1546 639 1546L976 1546Q983 1546 983 1553L983 1580" marker-end="url(#m-go)"/>
+<path class="e go" d="M894 1612L706 1612" marker-end="url(#m-go)"/>
+<path class="e back" d="M706 1642L894 1642" marker-end="url(#m-back)"/><rect class="lb" x="782" y="1633" width="35" height="18" rx="3"/><text class="lt back" x="800" y="1646" text-anchor="middle">要改</text>
+<path class="e go" d="M632 1672L632 1693Q632 1700 639 1700L961 1700Q968 1700 968 1707L968 1722" marker-end="url(#m-go)"/>
+<path class="e go" d="M894 1768L202 1768" marker-end="url(#m-go)"/>
+<g class="n bot" data-id="S1" data-lane="1" role="button" tabindex="0" aria-label="0 系列地图，课程策划"><rect class="box" x="222" y="18" width="148" height="92" rx="5"/><rect class="bd" x="229" y="26" width="20" height="18" rx="3"/><text class="bt" x="239" y="39" text-anchor="middle">0</text><text class="tt" x="254" y="40">系列地图</text><text class="hw" x="231" y="60">你开窗口和它聊</text><text class="hw" x="231" y="76">排顺序、切节数</text><path class="ft" d="M222 86H370V105q0 5 -5 5H227q-5 0 -5 -5Z"/><text class="fo" x="231" y="102">lessons.json</text><text class="fr" x="362" y="102" text-anchor="end">→ 我</text></g>
+<g class="n me" data-id="N0" data-lane="3" role="button" tabindex="0" aria-label="0 定系列，我"><rect class="box" x="558" y="18" width="148" height="92" rx="5"/><rect class="bd" x="565" y="26" width="20" height="18" rx="3"/><text class="bt" x="575" y="39" text-anchor="middle">0</text><text class="tt" x="590" y="40">定系列</text><text class="hw" x="567" y="60">看系列地图</text><text class="hw" x="567" y="76">对制片说定了</text><path class="ft" d="M558 86H706V105q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="102">原话</text><text class="fr" x="698" y="102" text-anchor="end">→ 制片</text></g>
+<g class="n bot" data-id="N1" data-lane="0" role="button" tabindex="0" aria-label="0 建全部课，制片"><rect class="box" x="54" y="160" width="148" height="92" rx="5"/><rect class="bd" x="61" y="168" width="20" height="18" rx="3"/><text class="bt" x="71" y="181" text-anchor="middle">0</text><text class="tt" x="86" y="182">建全部课</text><text class="hw" x="63" y="202">按课表建两边目录</text><text class="hw" x="63" y="218">空白口播稿</text><path class="ft" d="M54 228H202V247q0 5 -5 5H59q-5 0 -5 -5Z"/><text class="fo" x="63" y="244">N 个课目录</text><text class="fr" x="194" y="244" text-anchor="end">→ 课程策划</text></g>
+<g class="n bot" data-id="N2" data-lane="1" role="button" tabindex="0" aria-label="1 单课大纲，课程策划"><rect class="box" x="222" y="302" width="148" height="92" rx="5"/><rect class="bd" x="229" y="310" width="20" height="18" rx="3"/><text class="bt" x="239" y="323" text-anchor="middle">1</text><text class="tt" x="254" y="324">单课大纲</text><text class="hw" x="231" y="344">你开窗口和它聊</text><text class="hw" x="231" y="360">五段，讲清楚为止</text><path class="ft" d="M222 370H370V389q0 5 -5 5H227q-5 0 -5 -5Z"/><text class="fo" x="231" y="386">课程大纲.html</text><text class="fr" x="362" y="386" text-anchor="end">→ 我</text></g>
+<g class="n gate" data-id="G1" data-lane="3" role="button" tabindex="0" aria-label="拍板 定大纲，我"><rect class="box" x="558" y="302" width="148" height="92" rx="5"/><rect class="bd" x="565" y="310" width="33" height="18" rx="3"/><text class="bt" x="582" y="323" text-anchor="middle">拍板</text><text class="tt" x="603" y="324">定大纲</text><text class="hw" x="567" y="344">对制片说定了</text><text class="hw" x="567" y="360">制片核对文件</text><path class="ft" d="M558 370H706V389q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="386">原话</text><text class="fr" x="698" y="386" text-anchor="end">→ 你写稿</text></g>
+<g class="n me" data-id="N3" data-lane="3" role="button" tabindex="0" aria-label="2 写逐字稿，我"><rect class="box" x="558" y="444" width="148" height="92" rx="5"/><rect class="bd" x="565" y="452" width="20" height="18" rx="3"/><text class="bt" x="575" y="465" text-anchor="middle">2</text><text class="tt" x="590" y="466">写逐字稿</text><text class="hw" x="567" y="486">在 Obsidian 写</text><text class="hw" x="567" y="502">照大纲五段</text><path class="ft" d="M558 512H706V531q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="528">口播稿</text><text class="fr" x="698" y="528" text-anchor="end">→ 审核</text></g>
+<g class="n bot" data-id="N4" data-lane="2" role="button" tabindex="0" aria-label="2 修整口播稿，审核"><rect class="box" x="390" y="444" width="148" height="92" rx="5"/><rect class="bd" x="397" y="452" width="20" height="18" rx="3"/><text class="bt" x="407" y="465" text-anchor="middle">2</text><text class="tt" x="422" y="466">修整口播稿</text><text class="hw" x="399" y="486">原稿一个字不动</text><text class="hw" x="399" y="502">对照做成 HTML</text><path class="ft" d="M390 512H538V531q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="528">修整对照.html</text><text class="fr" x="530" y="528" text-anchor="end">→ 我</text></g>
+<g class="n gate" data-id="G2" data-lane="3" role="button" tabindex="0" aria-label="定稿 逐条采纳，我"><rect class="box" x="558" y="586" width="148" height="92" rx="5"/><rect class="bd" x="565" y="594" width="33" height="18" rx="3"/><text class="bt" x="582" y="607" text-anchor="middle">定稿</text><text class="tt" x="603" y="608">逐条采纳</text><text class="hw" x="567" y="628">看对照改原稿</text><text class="hw" x="567" y="644">改完说稿子定了</text><path class="ft" d="M558 654H706V673q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="670">可录制稿</text><text class="fr" x="698" y="670" text-anchor="end">→ 录制·脚本</text></g>
+<g class="n me" data-id="N5" data-lane="3" role="button" tabindex="0" aria-label="3 录制口播，我"><rect class="box" x="558" y="728" width="148" height="92" rx="5"/><rect class="bd" x="565" y="736" width="20" height="18" rx="3"/><text class="bt" x="575" y="749" text-anchor="middle">3</text><text class="tt" x="590" y="750">录制口播</text><text class="hw" x="567" y="770">Camtasia 录制</text><text class="hw" x="567" y="786">工程与课同名</text><path class="ft" d="M558 796H706V815q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="812">.cmproj</text><text class="fr" x="698" y="812" text-anchor="end">→ 你</text></g>
+<g class="n bot" data-id="N6" data-lane="4" role="button" tabindex="0" aria-label="4 视频脚本，动画师"><rect class="box" x="726" y="728" width="148" height="92" rx="5"/><rect class="bd" x="733" y="736" width="20" height="18" rx="3"/><text class="bt" x="743" y="749" text-anchor="middle">4</text><text class="tt" x="758" y="750">视频脚本</text><text class="hw" x="735" y="770">逐句写 %% 镜头</text><text class="hw" x="735" y="786">不改一个字</text><path class="ft" d="M726 796H874V815q0 5 -5 5H731q-5 0 -5 -5Z"/><text class="fo" x="735" y="812">视频脚本.md</text><text class="fr" x="866" y="812" text-anchor="end">→ 制片</text></g>
+<g class="n me" data-id="N7" data-lane="3" role="button" tabindex="0" aria-label="5 导出原声，我"><rect class="box" x="558" y="870" width="148" height="92" rx="5"/><rect class="bd" x="565" y="878" width="20" height="18" rx="3"/><text class="bt" x="575" y="891" text-anchor="middle">5</text><text class="tt" x="590" y="892">导出原声</text><text class="hw" x="567" y="912">导出原声音频</text><text class="hw" x="567" y="928">脚本自动切两段</text><path class="ft" d="M558 938H706V957q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="954">原声音频</text><text class="fr" x="698" y="954" text-anchor="end">→ 你</text></g>
+<g class="n me" data-id="N8" data-lane="3" role="button" tabindex="0" aria-label="5 降噪与识别，我"><rect class="box" x="558" y="1012" width="148" height="92" rx="5"/><rect class="bd" x="565" y="1020" width="20" height="18" rx="3"/><text class="bt" x="575" y="1033" text-anchor="middle">5</text><text class="tt" x="590" y="1034">降噪与识别</text><text class="hw" x="567" y="1054">分段降噪存 1、2</text><text class="hw" x="567" y="1070">剪映识别，退出</text><path class="ft" d="M558 1080H706V1099q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="1096">降噪音频</text><text class="fr" x="698" y="1096" text-anchor="end">→ 制片</text></g>
+<g class="n bot" data-id="N9" data-lane="5" role="button" tabindex="0" aria-label="5 口播粗剪，剪辑师"><rect class="box" x="894" y="1012" width="148" height="92" rx="5"/><rect class="bd" x="901" y="1020" width="20" height="18" rx="3"/><text class="bt" x="911" y="1033" text-anchor="middle">5</text><text class="tt" x="926" y="1034">口播粗剪</text><text class="hw" x="903" y="1054">粗剪</text><text class="hw" x="903" y="1070">降噪音频换进工程</text><path class="ft" d="M894 1080H1042V1099q0 5 -5 5H899q-5 0 -5 -5Z"/><text class="fo" x="903" y="1096">超级成片.json</text><text class="fr" x="1034" y="1096" text-anchor="end">→ 我</text></g>
+<g class="n gate" data-id="G3" data-lane="3" role="button" tabindex="0" aria-label="审 审粗剪，我"><rect class="box" x="558" y="1154" width="148" height="92" rx="5"/><rect class="bd" x="565" y="1162" width="22" height="18" rx="3"/><text class="bt" x="576" y="1175" text-anchor="middle">审</text><text class="tt" x="592" y="1176">审粗剪</text><text class="hw" x="567" y="1196">Camtasia 里听一遍</text><text class="hw" x="567" y="1212">改完保存退出</text><path class="ft" d="M558 1222H706V1241q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="1238">原话</text><text class="fr" x="698" y="1238" text-anchor="end">→ 动画师</text></g>
+<g class="n bot" data-id="N10" data-lane="4" role="button" tabindex="0" aria-label="6 视频初稿，动画师"><rect class="box" x="726" y="1296" width="148" height="92" rx="5"/><rect class="bd" x="733" y="1304" width="20" height="18" rx="3"/><text class="bt" x="743" y="1317" text-anchor="middle">6</text><text class="tt" x="758" y="1318">视频初稿</text><text class="hw" x="735" y="1338">读工程配音时长</text><text class="hw" x="735" y="1354">审片台里你提意见</text><path class="ft" d="M726 1364H874V1383q0 5 -5 5H731q-5 0 -5 -5Z"/><text class="fo" x="735" y="1380">审片台</text><text class="fr" x="866" y="1380" text-anchor="end">→ 我</text></g>
+<g class="n gate" data-id="G4" data-lane="3" role="button" tabindex="0" aria-label="签收 审片签收，我"><rect class="box" x="558" y="1296" width="148" height="92" rx="5"/><rect class="bd" x="565" y="1304" width="33" height="18" rx="3"/><text class="bt" x="582" y="1317" text-anchor="middle">签收</text><text class="tt" x="603" y="1318">审片签收</text><text class="hw" x="567" y="1338">网页里点画面提意见</text><text class="hw" x="567" y="1354">满意了写签收</text><path class="ft" d="M558 1364H706V1383q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="1380">无人声.mp4</text><text class="fr" x="698" y="1380" text-anchor="end">→ 剪辑师</text></g>
+<g class="n me" data-id="N11" data-lane="3" role="button" tabindex="0" aria-label="7 改片头高亮，我"><rect class="box" x="558" y="1438" width="148" height="92" rx="5"/><rect class="bd" x="565" y="1446" width="20" height="18" rx="3"/><text class="bt" x="575" y="1459" text-anchor="middle">7</text><text class="tt" x="590" y="1460">改片头高亮</text><text class="hw" x="567" y="1480">素材库【AI】片头</text><text class="hw" x="567" y="1496">改成本期这一节</text><path class="ft" d="M558 1506H706V1525q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="1522">原话</text><text class="fr" x="698" y="1522" text-anchor="end">→ 剪辑师</text></g>
+<g class="n bot" data-id="N12" data-lane="5" role="button" tabindex="0" aria-label="7 导入与收尾，剪辑师"><rect class="box" x="894" y="1580" width="148" height="92" rx="5"/><rect class="bd" x="901" y="1588" width="20" height="18" rx="3"/><text class="bt" x="911" y="1601" text-anchor="middle">7</text><text class="tt" x="926" y="1602">导入与收尾</text><text class="hw" x="903" y="1622">动画导入工程</text><text class="hw" x="903" y="1638">片头背景音乐字幕</text><path class="ft" d="M894 1648H1042V1667q0 5 -5 5H899q-5 0 -5 -5Z"/><text class="fo" x="903" y="1664">字幕精修.srt</text><text class="fr" x="1034" y="1664" text-anchor="end">→ 我</text></g>
+<g class="n gate" data-id="N13" data-lane="3" role="button" tabindex="0" aria-label="7 导出并审，我"><rect class="box" x="558" y="1580" width="148" height="92" rx="5"/><rect class="bd" x="565" y="1588" width="20" height="18" rx="3"/><text class="bt" x="575" y="1601" text-anchor="middle">7</text><text class="tt" x="590" y="1602">导出并审</text><text class="hw" x="567" y="1622">Cmd+E 导出</text><text class="hw" x="567" y="1638">带留白看一遍</text><path class="ft" d="M558 1648H706V1667q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="1664">导出.mp4</text><text class="fr" x="698" y="1664" text-anchor="end">→ 剪辑师</text></g>
+<g class="n bot" data-id="N14" data-lane="5" role="button" tabindex="0" aria-label="7 截留白，剪辑师"><rect class="box" x="894" y="1722" width="148" height="92" rx="5"/><rect class="bd" x="901" y="1730" width="20" height="18" rx="3"/><text class="bt" x="911" y="1743" text-anchor="middle">7</text><text class="tt" x="926" y="1744">截留白</text><text class="hw" x="903" y="1764">cam-trim</text><text class="hw" x="903" y="1780">得到成片</text><path class="ft" d="M894 1790H1042V1809q0 5 -5 5H899q-5 0 -5 -5Z"/><text class="fo" x="903" y="1806">成片.mp4</text><text class="fr" x="1034" y="1806" text-anchor="end">→ 制片</text></g>
+<g class="n bot" data-id="N15" data-lane="0" role="button" tabindex="0" aria-label=" 复盘，制片"><rect class="box" x="54" y="1722" width="148" height="92" rx="5"/><text class="tt" x="63" y="1744">复盘</text><text class="hw" x="63" y="1764">收返工原因</text><text class="hw" x="63" y="1780">交给对应 Bot</text><path class="ft" d="M54 1790H202V1809q0 5 -5 5H59q-5 0 -5 -5Z"/><text class="fo" x="63" y="1806">复盘.md</text><text class="fr" x="194" y="1806" text-anchor="end">结束</text></g></svg></div></div>
+        <div data-flow="商单" hidden><div class="flow live"><div class="heads" style="grid-template-columns:44fr repeat(8,168fr)"><span></span><button type="button" data-lane="0">编导</button><button type="button" data-lane="1">审核</button><button type="button" data-lane="2">我</button><button type="button" data-lane="3">甲方</button><button type="button" data-lane="4">制片</button><button type="button" data-lane="5">剪辑师</button><button type="button" data-lane="6">动画师</button><button type="button" data-lane="7">发行</button></div><svg viewBox="0 0 1388 3016" role="group" aria-label="商单全流程泳道图：每列一个角色，从上往下推进，箭头指向下一位"><defs><marker id="m-go" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="mk go" d="M0 0L8 4L0 8Z"/></marker><marker id="m-back" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="mk back" d="M0 0L8 4L0 8Z"/></marker></defs><rect class="me-lane" x="380" y="0" width="168" height="3016"/><rect class="ph " x="0" y="6" width="1388" height="254"/><text class="pn" x="22" y="103" text-anchor="middle">立</text><text class="pn" x="22" y="120" text-anchor="middle">项</text><text class="pn" x="22" y="137" text-anchor="middle">与</text><text class="pn" x="22" y="154" text-anchor="middle">方</text><text class="pn" x="22" y="171" text-anchor="middle">向</text><rect class="ph " x="0" y="282" width="1388" height="392"/><text class="pn" x="22" y="448" text-anchor="middle">大</text><text class="pn" x="22" y="465" text-anchor="middle">纲</text><text class="pn" x="22" y="482" text-anchor="middle">与</text><text class="pn" x="22" y="499" text-anchor="middle">文</text><text class="pn" x="22" y="516" text-anchor="middle">案</text><rect class="ph par" x="0" y="746" width="1388" height="668"/><text class="pn" x="22" y="1058" text-anchor="middle">并</text><text class="pn" x="22" y="1076" text-anchor="middle">行</text><text class="pn" x="22" y="1092" text-anchor="middle">区</text><text class="pn" x="22" y="1110" text-anchor="middle">一</text><rect class="ph " x="0" y="1486" width="1388" height="254"/><text class="pn" x="22" y="1592" text-anchor="middle">初</text><text class="pn" x="22" y="1608" text-anchor="middle">稿</text><text class="pn" x="22" y="1626" text-anchor="middle">送</text><text class="pn" x="22" y="1642" text-anchor="middle">审</text><rect class="ph par" x="0" y="1762" width="1388" height="392"/><text class="pn" x="22" y="1936" text-anchor="middle">录</text><text class="pn" x="22" y="1954" text-anchor="middle">制</text><text class="pn" x="22" y="1970" text-anchor="middle">粗</text><text class="pn" x="22" y="1988" text-anchor="middle">剪</text><rect class="ph " x="0" y="2176" width="1388" height="392"/><text class="pn" x="22" y="2350" text-anchor="middle">精</text><text class="pn" x="22" y="2368" text-anchor="middle">剪</text><text class="pn" x="22" y="2384" text-anchor="middle">叠</text><text class="pn" x="22" y="2402" text-anchor="middle">加</text><rect class="ph " x="0" y="2590" width="1388" height="392"/><text class="pn" x="22" y="2764" text-anchor="middle">收</text><text class="pn" x="22" y="2782" text-anchor="middle">尾</text><text class="pn" x="22" y="2798" text-anchor="middle">发</text><text class="pn" x="22" y="2816" text-anchor="middle">布</text><line class="ln" x1="44" y1="0" x2="44" y2="3016"/><line class="ln" x1="212" y1="0" x2="212" y2="3016"/><line class="ln" x1="380" y1="0" x2="380" y2="3016"/><line class="ln" x1="548" y1="0" x2="548" y2="3016"/><line class="ln" x1="716" y1="0" x2="716" y2="3016"/><line class="ln" x1="884" y1="0" x2="884" y2="3016"/><line class="ln" x1="1052" y1="0" x2="1052" y2="3016"/><line class="ln" x1="1220" y1="0" x2="1220" y2="3016"/>
+<path class="e go" d="M538 64L726 64" marker-end="url(#m-go)"/>
+<path class="e go" d="M800 110L800 127Q800 134 793 134L303 134Q296 134 296 141L296 156" marker-end="url(#m-go)"/><rect class="lb" x="506" y="125" width="85" height="18" rx="3"/><text class="lt go" x="548" y="138" text-anchor="middle">MOC 里的要求</text>
+<path class="e go" d="M370 202L390 202" marker-end="url(#m-go)"/>
+<path class="e back" d="M538 202L558 202" marker-end="url(#m-back)"/>
+<path class="e go" d="M464 248L464 265Q464 272 457 272L135 272Q128 272 128 279L128 294" marker-end="url(#m-go)"/><rect class="lb" x="250" y="263" width="92" height="18" rx="3"/><text class="lt go" x="296" y="276" text-anchor="middle">选定的切入方向</text>
+<path class="e go" d="M202 340L390 340" marker-end="url(#m-go)"/>
+<path class="e go" d="M428 386L428 403Q428 410 421 410L303 410Q296 410 296 417L296 432" marker-end="url(#m-go)"/>
+<path class="e go" d="M370 478L390 478" marker-end="url(#m-go)"/>
+<path class="e go" d="M538 478L558 478" marker-end="url(#m-go)"/>
+<path class="e back" d="M706 478L726 478" marker-end="url(#m-back)"/>
+<path class="e back" d="M800 432L800 419Q800 412 793 412L507 412Q500 412 500 419L500 432" marker-end="url(#m-back)"/><rect class="lb" x="586" y="403" width="92" height="18" rx="3"/><text class="lt back" x="632" y="416" text-anchor="middle">登记后退回修改</text>
+<path class="e go" d="M464 524L464 570" marker-end="url(#m-go)"/>
+<path class="e go" d="M632 524L632 689" marker-end="url(#m-go)"/>
+<path class="e go" d="M464 662L464 689" marker-end="url(#m-go)"/>
+<path class="e go" d="M128 717L128 758" marker-end="url(#m-go)"/>
+<path class="e go" d="M968 717L968 758" marker-end="url(#m-go)"/>
+<path class="e go" d="M1304 717L1304 758" marker-end="url(#m-go)"/>
+<path class="e go" d="M158 850L158 867Q158 874 165 874L421 874Q428 874 428 881L428 896" marker-end="url(#m-go)"/><rect class="lb" x="252" y="865" width="82" height="18" rx="3"/><text class="lt go" x="293" y="878" text-anchor="middle">B-roll 清单</text>
+<path class="e go" d="M98 850L98 1429" marker-end="url(#m-go)"/>
+<path class="e go" d="M968 850L968 1005Q968 1012 961 1012L507 1012Q500 1012 500 1019L500 1034" marker-end="url(#m-go)"/><rect class="lb" x="692" y="1003" width="85" height="18" rx="3"/><text class="lt go" x="734" y="1016" text-anchor="middle">克隆音频.wav</text>
+<path class="e go" d="M1304 850L1304 1143Q1304 1150 1297 1150L507 1150Q500 1150 500 1157L500 1172" marker-end="url(#m-go)"/><rect class="lb" x="838" y="1141" width="129" height="18" rx="3"/><text class="lt go" x="902" y="1154" text-anchor="middle">3 个标题、简介、标签</text>
+<path class="e go" d="M538 1218L1230 1218" marker-end="url(#m-go)"/><rect class="lb" x="855" y="1209" width="58" height="18" rx="3"/><text class="lt go" x="884" y="1222" text-anchor="middle">选定标题</text>
+<path class="e go" d="M1304 1264L1304 1281Q1304 1288 1297 1288L507 1288Q500 1288 500 1295L500 1310" marker-end="url(#m-go)"/><rect class="lb" x="861" y="1279" width="83" height="18" rx="3"/><text class="lt go" x="902" y="1292" text-anchor="middle">5 张封面小样</text>
+<path class="e go" d="M538 1356L1230 1356" marker-end="url(#m-go)"/><rect class="lb" x="838" y="1347" width="92" height="18" rx="3"/><text class="lt go" x="884" y="1360" text-anchor="middle">风格、主副标题</text>
+<path class="e go" d="M390 942L385 942Q380 942 380 947L380 1429" marker-end="url(#m-go)"/>
+<path class="e go" d="M390 1080L380 1080"/>
+<path class="e go" d="M1136 1457L1136 1498" marker-end="url(#m-go)"/>
+<path class="e go" d="M1062 1530L538 1530" marker-end="url(#m-go)"/><rect class="lb" x="765" y="1521" width="70" height="18" rx="3"/><text class="lt go" x="800" y="1534" text-anchor="middle">审片台网址</text>
+<path class="e back" d="M538 1560L1062 1560" marker-end="url(#m-back)"/><rect class="lb" x="725" y="1551" width="150" height="18" rx="3"/><text class="lt back" x="800" y="1564" text-anchor="middle">你的原话由制片转给动画师</text>
+<path class="e go" d="M464 1590L464 1675Q464 1682 471 1682L558 1682" marker-end="url(#m-go)"/><rect class="lb" x="436" y="1621" width="55" height="18" rx="3"/><text class="lt go" x="464" y="1634" text-anchor="middle">AI 初稿</text>
+<path class="e back" d="M706 1682L726 1682" marker-end="url(#m-back)"/>
+<path class="e back" d="M874 1682L1129 1682Q1136 1682 1136 1675L1136 1590" marker-end="url(#m-back)"/><rect class="lb" x="945" y="1673" width="46" height="18" rx="3"/><text class="lt back" x="968" y="1686" text-anchor="middle">改画面</text>
+<path class="e go" d="M632 1728L632 1745Q632 1752 625 1752L471 1752Q464 1752 464 1759L464 1774" marker-end="url(#m-go)"/>
+<path class="e go" d="M464 1866L464 1912" marker-end="url(#m-go)"/>
+<path class="e go" d="M500 2004L500 2021Q500 2028 507 2028L961 2028Q968 2028 968 2035L968 2050" marker-end="url(#m-go)"/><rect class="lb" x="670" y="2019" width="127" height="18" rx="3"/><text class="lt go" x="734" y="2032" text-anchor="middle">原声、降噪、剪映草稿</text>
+<path class="e go" d="M444 2004L444 2050" marker-end="url(#m-go)"/>
+<path class="e go" d="M968 2142L968 2159Q968 2166 961 2166L507 2166Q500 2166 500 2173L500 2188" marker-end="url(#m-go)"/><rect class="lb" x="694" y="2157" width="81" height="18" rx="3"/><text class="lt go" x="734" y="2170" text-anchor="middle">两轨对照工程</text>
+<path class="e go" d="M464 2280L464 2326" marker-end="url(#m-go)"/>
+<path class="e go" d="M390 2096L385 2096Q380 2096 380 2101L380 2367Q380 2372 385 2372L390 2372" marker-end="url(#m-go)"/>
+<path class="e go" d="M464 2418L464 2435Q464 2442 471 2442L1129 2442Q1136 2442 1136 2449L1136 2464" marker-end="url(#m-go)"/><rect class="lb" x="771" y="2433" width="58" height="18" rx="3"/><text class="lt go" x="800" y="2446" text-anchor="middle">整片导出</text>
+<path class="e go" d="M1062 2496L538 2496" marker-end="url(#m-go)"/><rect class="lb" x="760" y="2487" width="81" height="18" rx="3"/><text class="lt go" x="800" y="2500" text-anchor="middle">等长透明图层</text>
+<path class="e back" d="M538 2526L1062 2526" marker-end="url(#m-back)"/><rect class="lb" x="725" y="2517" width="150" height="18" rx="3"/><text class="lt back" x="800" y="2530" text-anchor="middle">你的原话由制片转给动画师</text>
+<path class="e go" d="M464 2556L464 2573Q464 2580 471 2580L961 2580Q968 2580 968 2587L968 2602" marker-end="url(#m-go)"/><rect class="lb" x="670" y="2571" width="92" height="18" rx="3"/><text class="lt go" x="716" y="2584" text-anchor="middle">放好图层的工程</text>
+<path class="e go" d="M968 2694L968 2701Q968 2708 961 2708L267 2708Q260 2708 260 2715L260 2740" marker-end="url(#m-go)"/><rect class="lb" x="585" y="2699" width="58" height="18" rx="3"/><text class="lt go" x="614" y="2712" text-anchor="middle">成片字幕</text>
+<path class="e go" d="M1304 1402L1304 2719Q1304 2726 1297 2726L339 2726Q332 2726 332 2733L332 2740" marker-end="url(#m-go)"/>
+<path class="e go" d="M370 2786L390 2786" marker-end="url(#m-go)"/>
+<path class="e go" d="M538 2786L558 2786" marker-end="url(#m-go)"/>
+<path class="e back" d="M706 2786L726 2786" marker-end="url(#m-back)"/>
+<path class="e go" d="M632 2832L632 2849Q632 2856 625 2856L471 2856Q464 2856 464 2863L464 2878" marker-end="url(#m-go)"/>
+<path class="e go" d="M538 2924L726 2924" marker-end="url(#m-go)"/><rect class="lb" x="603" y="2915" width="58" height="18" rx="3"/><text class="lt go" x="632" y="2928" text-anchor="middle">发布链接</text>
+<rect class="bar" x="50" y="689" width="1332" height="28" rx="4"/><text class="brt" x="716" y="708" text-anchor="middle">录制稿冻结，制片自动同时派给编导、剪辑师、发行（标题清单到了发行才动）</text><rect class="bar" x="50" y="1429" width="1164" height="28" rx="4"/><text class="brt" x="632" y="1448" text-anchor="middle">脚本、B-roll、克隆音频三样齐了，制片自动派给动画师</text>
+<g class="n me" data-id="N0" data-lane="2" role="button" tabindex="0" aria-label="0 发 brief 路径，我"><rect class="box" x="390" y="18" width="148" height="92" rx="5"/><rect class="bd" x="397" y="26" width="20" height="18" rx="3"/><text class="bt" x="407" y="39" text-anchor="middle">0</text><text class="tt" x="422" y="40">发 brief 路径</text><text class="hw" x="399" y="60">只发路径给制片</text><text class="hw" x="399" y="76">其余全部自动</text><path class="ft" d="M390 86H538V105q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="102">路径</text><text class="fr" x="530" y="102" text-anchor="end">→ 制片</text></g>
+<g class="n bot" data-id="N0b" data-lane="4" role="button" tabindex="0" aria-label="0 自动立项，制片"><rect class="box" x="726" y="18" width="148" height="92" rx="5"/><rect class="bd" x="733" y="26" width="20" height="18" rx="3"/><text class="bt" x="743" y="39" text-anchor="middle">0</text><text class="tt" x="758" y="40">自动立项</text><text class="hw" x="735" y="60">建目录和笔记</text><text class="hw" x="735" y="76">要求抄进 MOC</text><path class="ft" d="M726 86H874V105q0 5 -5 5H731q-5 0 -5 -5Z"/><text class="fo" x="735" y="102">MOC</text><text class="fr" x="866" y="102" text-anchor="end">→ 审核</text></g>
+<g class="n bot" data-id="N1" data-lane="1" role="button" tabindex="0" aria-label="1 判断值不值得接，审核"><rect class="box" x="222" y="156" width="148" height="92" rx="5"/><rect class="bd" x="229" y="164" width="20" height="18" rx="3"/><text class="bt" x="239" y="177" text-anchor="middle">1</text><text class="tt" x="254" y="178">判断值不值得接</text><text class="hw" x="231" y="198">对照账号主题与旧单</text><text class="hw" x="231" y="214">给 3 个以上切入</text><path class="ft" d="M222 224H370V243q0 5 -5 5H227q-5 0 -5 -5Z"/><text class="fo" x="231" y="240">视频方向.html</text><text class="fr" x="362" y="240" text-anchor="end">→ 我</text></g>
+<g class="n gate" data-id="G1" data-lane="2" role="button" tabindex="0" aria-label="拍板 接不接，选向，我"><rect class="box" x="390" y="156" width="148" height="92" rx="5"/><rect class="bd" x="397" y="164" width="33" height="18" rx="3"/><text class="bt" x="414" y="177" text-anchor="middle">拍板</text><text class="tt" x="435" y="178">接不接，选向</text><text class="hw" x="399" y="198">你拍板</text><text class="hw" x="399" y="214">Bot 在这里停下等你</text><path class="ft" d="M390 224H538V243q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="240">选 → 编导</text><text class="fr" x="530" y="240" text-anchor="end">不接 →</text></g>
+<g class="n client" data-id="END0" data-lane="3" role="button" tabindex="0" aria-label=" 不接，结束，甲方"><rect class="box" x="558" y="156" width="148" height="92" rx="5"/><text class="tt" x="567" y="178">不接，结束</text><text class="hw" x="567" y="198">我回复甲方</text><text class="hw" x="567" y="214">制片归档判断理由</text><path class="ft" d="M558 224H706V243q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="240">流程终止</text><text class="fr" x="698" y="240" text-anchor="end"></text></g>
+<g class="n bot" data-id="N2" data-lane="0" role="button" tabindex="0" aria-label="2 视频大纲，编导"><rect class="box" x="54" y="294" width="148" height="92" rx="5"/><rect class="bd" x="61" y="302" width="20" height="18" rx="3"/><text class="bt" x="71" y="315" text-anchor="middle">2</text><text class="tt" x="86" y="316">视频大纲</text><text class="hw" x="63" y="336">3/5/30 秒钩子</text><text class="hw" x="63" y="352">峰终定律、推销框架</text><path class="ft" d="M54 362H202V381q0 5 -5 5H59q-5 0 -5 -5Z"/><text class="fo" x="63" y="378">视频大纲.html</text><text class="fr" x="194" y="378" text-anchor="end">→ 我</text></g>
+<g class="n me" data-id="N3" data-lane="2" role="button" tabindex="0" aria-label="3 写逐字稿，我"><rect class="box" x="390" y="294" width="148" height="92" rx="5"/><rect class="bd" x="397" y="302" width="20" height="18" rx="3"/><text class="bt" x="407" y="315" text-anchor="middle">3</text><text class="tt" x="422" y="316">写逐字稿</text><text class="hw" x="399" y="336">照大纲，按真实</text><text class="hw" x="399" y="352">操作自己写</text><path class="ft" d="M390 362H538V381q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="378">逐字稿（人工）</text><text class="fr" x="530" y="378" text-anchor="end">→ 审核</text></g>
+<g class="n bot" data-id="N3b" data-lane="1" role="button" tabindex="0" aria-label="3 审查逐字稿，审核"><rect class="box" x="222" y="432" width="148" height="92" rx="5"/><rect class="bd" x="229" y="440" width="20" height="18" rx="3"/><text class="bt" x="239" y="453" text-anchor="middle">3</text><text class="tt" x="254" y="454">审查逐字稿</text><text class="hw" x="231" y="474">对 MOC 查漏</text><text class="hw" x="231" y="490">改错字病句标点</text><path class="ft" d="M222 500H370V519q0 5 -5 5H227q-5 0 -5 -5Z"/><text class="fo" x="231" y="516">修改稿（AI）</text><text class="fr" x="362" y="516" text-anchor="end">→ 我</text></g>
+<g class="n me" data-id="N3c" data-lane="2" role="button" tabindex="0" aria-label="3 定录制稿，我"><rect class="box" x="390" y="432" width="148" height="92" rx="5"/><rect class="bd" x="397" y="440" width="20" height="18" rx="3"/><text class="bt" x="407" y="453" text-anchor="middle">3</text><text class="tt" x="422" y="454">定录制稿</text><text class="hw" x="399" y="474">看修改稿，人工改</text><text class="hw" x="399" y="490">发给甲方确认</text><path class="ft" d="M390 500H538V519q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="516">录制稿</text><text class="fr" x="530" y="516" text-anchor="end">→ 甲方</text></g>
+<g class="n gate" data-id="G2" data-lane="3" role="button" tabindex="0" aria-label="一审 审文案，甲方"><rect class="box" x="558" y="432" width="148" height="92" rx="5"/><rect class="bd" x="565" y="440" width="33" height="18" rx="3"/><text class="bt" x="582" y="453" text-anchor="middle">一审</text><text class="tt" x="603" y="454">审文案</text><text class="hw" x="567" y="474">书面确认后</text><text class="hw" x="567" y="490">录制稿冻结</text><path class="ft" d="M558 500H706V519q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="516">通过 ↓</text><text class="fr" x="698" y="516" text-anchor="end">有意见 →</text></g>
+<g class="n bot" data-id="FX1" data-lane="4" role="button" tabindex="0" aria-label=" 记甲方意见，制片"><rect class="box" x="726" y="432" width="148" height="92" rx="5"/><text class="tt" x="735" y="454">记甲方意见</text><text class="hw" x="735" y="474">逐字写进 MOC</text><text class="hw" x="735" y="490">列受影响的句子</text><path class="ft" d="M726 500H874V519q0 5 -5 5H731q-5 0 -5 -5Z"/><text class="fo" x="735" y="516">影响清单</text><text class="fr" x="866" y="516" text-anchor="end">→ 我</text></g>
+<g class="n me" data-id="N13a" data-lane="2" role="button" tabindex="0" aria-label="13 起标题，我"><rect class="box" x="390" y="570" width="148" height="92" rx="5"/><rect class="bd" x="397" y="578" width="23" height="18" rx="3"/><text class="bt" x="409" y="591" text-anchor="middle">13</text><text class="tt" x="425" y="592">起标题</text><text class="hw" x="399" y="612">等甲方时写</text><text class="hw" x="399" y="628">20–30 个标题</text><path class="ft" d="M390 638H538V657q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="654">标题清单</text><text class="fr" x="530" y="654" text-anchor="end">↓</text></g>
+<g class="n bot" data-id="N5" data-lane="0" role="button" tabindex="0" aria-label="5 视频脚本，编导"><rect class="box" x="54" y="758" width="148" height="92" rx="5"/><rect class="bd" x="61" y="766" width="20" height="18" rx="3"/><text class="bt" x="71" y="779" text-anchor="middle">5</text><text class="tt" x="86" y="780">视频脚本</text><text class="hw" x="63" y="800">逐句写镜头</text><text class="hw" x="63" y="816">导出 B-roll 清单</text><path class="ft" d="M54 826H202V845q0 5 -5 5H59q-5 0 -5 -5Z"/><text class="fo" x="63" y="842">脚本、清单</text><text class="fr" x="194" y="842" text-anchor="end">→ 我</text></g>
+<g class="n bot" data-id="N6" data-lane="5" role="button" tabindex="0" aria-label="6 克隆音频，剪辑师"><rect class="box" x="894" y="758" width="148" height="92" rx="5"/><rect class="bd" x="901" y="766" width="20" height="18" rx="3"/><text class="bt" x="911" y="779" text-anchor="middle">6</text><text class="tt" x="926" y="780">克隆音频</text><text class="hw" x="903" y="800">逐句生成你的声音</text><text class="hw" x="903" y="816">去停顿后拼接</text><path class="ft" d="M894 826H1042V845q0 5 -5 5H899q-5 0 -5 -5Z"/><text class="fo" x="903" y="842">克隆音频.wav</text><text class="fr" x="1034" y="842" text-anchor="end">→ 我</text></g>
+<g class="n bot" data-id="N13" data-lane="7" role="button" tabindex="0" aria-label="13 标题与简介，发行"><rect class="box" x="1230" y="758" width="148" height="92" rx="5"/><rect class="bd" x="1237" y="766" width="23" height="18" rx="3"/><text class="bt" x="1249" y="779" text-anchor="middle">13</text><text class="tt" x="1265" y="780">标题与简介</text><text class="hw" x="1239" y="800">筛 3 个并优化</text><text class="hw" x="1239" y="816">写简介和长尾标签</text><path class="ft" d="M1230 826H1378V845q0 5 -5 5H1235q-5 0 -5 -5Z"/><text class="fo" x="1239" y="842">3 个标题</text><text class="fr" x="1370" y="842" text-anchor="end">→ 我</text></g>
+<g class="n me" data-id="N4" data-lane="2" role="button" tabindex="0" aria-label="4 截 B-roll 素材，我"><rect class="box" x="390" y="896" width="148" height="92" rx="5"/><rect class="bd" x="397" y="904" width="20" height="18" rx="3"/><text class="bt" x="407" y="917" text-anchor="middle">4</text><text class="tt" x="422" y="918">截 B-roll 素材</text><text class="hw" x="399" y="938">照清单逐项截图</text><text class="hw" x="399" y="954">文件名带镜号</text><path class="ft" d="M390 964H538V983q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="980">B-roll/</text><text class="fr" x="530" y="980" text-anchor="end">→ 动画师</text></g>
+<g class="n me" data-id="N6b" data-lane="2" role="button" tabindex="0" aria-label="6 听克隆音频，我"><rect class="box" x="390" y="1034" width="148" height="92" rx="5"/><rect class="bd" x="397" y="1042" width="20" height="18" rx="3"/><text class="bt" x="407" y="1055" text-anchor="middle">6</text><text class="tt" x="422" y="1056">听克隆音频</text><text class="hw" x="399" y="1076">从头听到尾</text><text class="hw" x="399" y="1092">错读让剪辑师重做</text><path class="ft" d="M390 1102H538V1121q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="1118">确认时长</text><text class="fr" x="530" y="1118" text-anchor="end">→ 动画师</text></g>
+<g class="n gate" data-id="N13b" data-lane="2" role="button" tabindex="0" aria-label="13 标题三选一，我"><rect class="box" x="390" y="1172" width="148" height="92" rx="5"/><rect class="bd" x="397" y="1180" width="23" height="18" rx="3"/><text class="bt" x="409" y="1193" text-anchor="middle">13</text><text class="tt" x="425" y="1194">标题三选一</text><text class="hw" x="399" y="1214">选一个，或让它</text><text class="hw" x="399" y="1230">再改一版</text><path class="ft" d="M390 1240H538V1259q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="1256">选定标题</text><text class="fr" x="530" y="1256" text-anchor="end">→ 发行</text></g>
+<g class="n bot" data-id="N14" data-lane="7" role="button" tabindex="0" aria-label="14 五种封面小样，发行"><rect class="box" x="1230" y="1172" width="148" height="92" rx="5"/><rect class="bd" x="1237" y="1180" width="23" height="18" rx="3"/><text class="bt" x="1249" y="1193" text-anchor="middle">14</text><text class="tt" x="1265" y="1194">五种封面小样</text><text class="hw" x="1239" y="1214">封面 出 3:4</text><text class="hw" x="1239" y="1230">五种不同风格</text><path class="ft" d="M1230 1240H1378V1259q0 5 -5 5H1235q-5 0 -5 -5Z"/><text class="fo" x="1239" y="1256">5 张小样</text><text class="fr" x="1370" y="1256" text-anchor="end">→ 我</text></g>
+<g class="n gate" data-id="N14c" data-lane="2" role="button" tabindex="0" aria-label="14 选封面风格，我"><rect class="box" x="390" y="1310" width="148" height="92" rx="5"/><rect class="bd" x="397" y="1318" width="23" height="18" rx="3"/><text class="bt" x="409" y="1331" text-anchor="middle">14</text><text class="tt" x="425" y="1332">选封面风格</text><text class="hw" x="399" y="1352">五选一，定主副</text><text class="hw" x="399" y="1368">标题和重点元素</text><path class="ft" d="M390 1378H538V1397q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="1394">封面风格</text><text class="fr" x="530" y="1394" text-anchor="end">→ 发行</text></g>
+<g class="n bot" data-id="N14b" data-lane="7" role="button" tabindex="0" aria-label="14 三比例封面，发行"><rect class="box" x="1230" y="1310" width="148" height="92" rx="5"/><rect class="bd" x="1237" y="1318" width="23" height="18" rx="3"/><text class="bt" x="1249" y="1331" text-anchor="middle">14</text><text class="tt" x="1265" y="1332">三比例封面</text><text class="hw" x="1239" y="1352">3:4、4:3、16:9</text><text class="hw" x="1239" y="1368">存到 封面/</text><path class="ft" d="M1230 1378H1378V1397q0 5 -5 5H1235q-5 0 -5 -5Z"/><text class="fo" x="1239" y="1394">3 张封面</text><text class="fr" x="1370" y="1394" text-anchor="end">→ 审核</text></g>
+<g class="n bot" data-id="N7" data-lane="6" role="button" tabindex="0" aria-label="7 视频初稿，动画师"><rect class="box" x="1062" y="1498" width="148" height="92" rx="5"/><rect class="bd" x="1069" y="1506" width="20" height="18" rx="3"/><text class="bt" x="1079" y="1519" text-anchor="middle">7</text><text class="tt" x="1094" y="1520">视频初稿</text><text class="hw" x="1071" y="1540">全片都由 AI 画</text><text class="hw" x="1071" y="1556">从头到尾有画面</text><path class="ft" d="M1062 1566H1210V1585q0 5 -5 5H1067q-5 0 -5 -5Z"/><text class="fo" x="1071" y="1582">初稿影片</text><text class="fr" x="1202" y="1582" text-anchor="end">→ 我</text></g>
+<g class="n me" data-id="N7r" data-lane="2" role="button" tabindex="0" aria-label="7 审片，我"><rect class="box" x="390" y="1498" width="148" height="92" rx="5"/><rect class="bd" x="397" y="1506" width="20" height="18" rx="3"/><text class="bt" x="407" y="1519" text-anchor="middle">7</text><text class="tt" x="422" y="1520">审片</text><text class="hw" x="399" y="1540">在审片台指着画面</text><text class="hw" x="399" y="1556">提修改，来回改</text><path class="ft" d="M390 1566H538V1585q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="1582">初稿</text><text class="fr" x="530" y="1582" text-anchor="end">→ 甲方</text></g>
+<g class="n gate" data-id="G3" data-lane="3" role="button" tabindex="0" aria-label="二审 审 AI 初稿，甲方"><rect class="box" x="558" y="1636" width="148" height="92" rx="5"/><rect class="bd" x="565" y="1644" width="33" height="18" rx="3"/><text class="bt" x="582" y="1657" text-anchor="middle">二审</text><text class="tt" x="603" y="1658">审 AI 初稿</text><text class="hw" x="567" y="1678">看画面和节奏</text><text class="hw" x="567" y="1694">文案不再动</text><path class="ft" d="M558 1704H706V1723q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="1720">通过 ↓</text><text class="fr" x="698" y="1720" text-anchor="end">有意见 →</text></g>
+<g class="n bot" data-id="FX2" data-lane="4" role="button" tabindex="0" aria-label=" 分清改什么，制片"><rect class="box" x="726" y="1636" width="148" height="92" rx="5"/><text class="tt" x="735" y="1658">分清改什么</text><text class="hw" x="735" y="1678">改画面：给动画师</text><text class="hw" x="735" y="1694">改文案：退回一审</text><path class="ft" d="M726 1704H874V1723q0 5 -5 5H731q-5 0 -5 -5Z"/><text class="fo" x="735" y="1720">影响清单</text><text class="fr" x="866" y="1720" text-anchor="end">→ 动画师</text></g>
+<g class="n me" data-id="N8" data-lane="2" role="button" tabindex="0" aria-label="8 录口播，我"><rect class="box" x="390" y="1774" width="148" height="92" rx="5"/><rect class="bd" x="397" y="1782" width="20" height="18" rx="3"/><text class="bt" x="407" y="1795" text-anchor="middle">8</text><text class="tt" x="422" y="1796">录口播</text><text class="hw" x="399" y="1816">照录制稿一句句读</text><text class="hw" x="399" y="1832">导出原声音频</text><path class="ft" d="M390 1842H538V1861q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="1858">原声音频</text><text class="fr" x="530" y="1858" text-anchor="end">↓</text></g>
+<g class="n me" data-id="N8b" data-lane="2" role="button" tabindex="0" aria-label="8 识别与降噪，我"><rect class="box" x="390" y="1912" width="148" height="92" rx="5"/><rect class="bd" x="397" y="1920" width="20" height="18" rx="3"/><text class="bt" x="407" y="1933" text-anchor="middle">8</text><text class="tt" x="422" y="1934">识别与降噪</text><text class="hw" x="399" y="1954">剪映识别字幕</text><text class="hw" x="399" y="1970">同时 Adobe 降噪</text><path class="ft" d="M390 1980H538V1999q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="1996">降噪音频</text><text class="fr" x="530" y="1996" text-anchor="end">→ 剪辑师</text></g>
+<g class="n me" data-id="N10a" data-lane="2" role="button" tabindex="0" aria-label="10 录真实画面，我"><rect class="box" x="390" y="2050" width="148" height="92" rx="5"/><rect class="bd" x="397" y="2058" width="23" height="18" rx="3"/><text class="bt" x="409" y="2071" text-anchor="middle">10</text><text class="tt" x="425" y="2072">录真实画面</text><text class="hw" x="399" y="2092">粗剪的同时</text><text class="hw" x="399" y="2108">照着真实操作录</text><path class="ft" d="M390 2118H538V2137q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="2134">录屏素材</text><text class="fr" x="530" y="2134" text-anchor="end">↓</text></g>
+<g class="n bot" data-id="N9" data-lane="5" role="button" tabindex="0" aria-label="9 口播粗剪，剪辑师"><rect class="box" x="894" y="2050" width="148" height="92" rx="5"/><rect class="bd" x="901" y="2058" width="20" height="18" rx="3"/><text class="bt" x="911" y="2071" text-anchor="middle">9</text><text class="tt" x="926" y="2072">口播粗剪</text><text class="hw" x="903" y="2092">粗剪</text><text class="hw" x="903" y="2108">pull、复核、push</text><path class="ft" d="M894 2118H1042V2137q0 5 -5 5H899q-5 0 -5 -5Z"/><text class="fo" x="903" y="2134">两轨对照</text><text class="fr" x="1034" y="2134" text-anchor="end">→ 我</text></g>
+<g class="n me" data-id="N9b" data-lane="2" role="button" tabindex="0" aria-label="9 听粗剪，我"><rect class="box" x="390" y="2188" width="148" height="92" rx="5"/><rect class="bd" x="397" y="2196" width="20" height="18" rx="3"/><text class="bt" x="407" y="2209" text-anchor="middle">9</text><text class="tt" x="422" y="2210">听粗剪</text><text class="hw" x="399" y="2230">从头听，拖回错删</text><text class="hw" x="399" y="2246">合拢并删上轨</text><path class="ft" d="M390 2256H538V2275q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="2272">定稿口播</text><text class="fr" x="530" y="2272" text-anchor="end">↓</text></g>
+<g class="n me" data-id="N10b" data-lane="2" role="button" tabindex="0" aria-label="10 精剪，我"><rect class="box" x="390" y="2326" width="148" height="92" rx="5"/><rect class="bd" x="397" y="2334" width="23" height="18" rx="3"/><text class="bt" x="409" y="2347" text-anchor="middle">10</text><text class="tt" x="425" y="2348">精剪</text><text class="hw" x="399" y="2368">录屏对准口播</text><text class="hw" x="399" y="2384">导出整片</text><path class="ft" d="M390 2394H538V2413q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="2410">整片导出</text><text class="fr" x="530" y="2410" text-anchor="end">→ 动画师</text></g>
+<g class="n bot" data-id="N11b" data-lane="6" role="button" tabindex="0" aria-label="11 透明图层，动画师"><rect class="box" x="1062" y="2464" width="148" height="92" rx="5"/><rect class="bd" x="1069" y="2472" width="23" height="18" rx="3"/><text class="bt" x="1081" y="2485" text-anchor="middle">11</text><text class="tt" x="1097" y="2486">透明图层</text><text class="hw" x="1071" y="2506">补录屏做不到的</text><text class="hw" x="1071" y="2522">旧代码自己判断用</text><path class="ft" d="M1062 2532H1210V2551q0 5 -5 5H1067q-5 0 -5 -5Z"/><text class="fo" x="1071" y="2548">透明图层</text><text class="fr" x="1202" y="2548" text-anchor="end">→ 我</text></g>
+<g class="n me" data-id="N11c" data-lane="2" role="button" tabindex="0" aria-label="11 审图层，置顶，我"><rect class="box" x="390" y="2464" width="148" height="92" rx="5"/><rect class="bd" x="397" y="2472" width="23" height="18" rx="3"/><text class="bt" x="409" y="2485" text-anchor="middle">11</text><text class="tt" x="425" y="2486">审图层，置顶</text><text class="hw" x="399" y="2506">审片台提修改</text><text class="hw" x="399" y="2522">满意后放最上层</text><path class="ft" d="M390 2532H538V2551q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="2548">完整画面</text><text class="fr" x="530" y="2548" text-anchor="end">→ 剪辑师</text></g>
+<g class="n bot" data-id="N12" data-lane="5" role="button" tabindex="0" aria-label="12 视频收尾，剪辑师"><rect class="box" x="894" y="2602" width="148" height="92" rx="5"/><rect class="bd" x="901" y="2610" width="23" height="18" rx="3"/><text class="bt" x="913" y="2623" text-anchor="middle">12</text><text class="tt" x="929" y="2624">视频收尾</text><text class="hw" x="903" y="2644">收尾 加字幕</text><text class="hw" x="903" y="2660">和进度条</text><path class="ft" d="M894 2670H1042V2689q0 5 -5 5H899q-5 0 -5 -5Z"/><text class="fo" x="903" y="2686">字幕、进度条</text><text class="fr" x="1034" y="2686" text-anchor="end">→ 审核</text></g>
+<g class="n bot" data-id="N15" data-lane="1" role="button" tabindex="0" aria-label=" 发布前检查，审核"><rect class="box" x="222" y="2740" width="148" height="92" rx="5"/><text class="tt" x="231" y="2762">发布前检查</text><text class="hw" x="231" y="2782">字幕标题简介封面</text><text class="hw" x="231" y="2798">按 MOC 逐条对</text><path class="ft" d="M222 2808H370V2827q0 5 -5 5H227q-5 0 -5 -5Z"/><text class="fo" x="231" y="2824">检查单</text><text class="fr" x="362" y="2824" text-anchor="end">→ 我</text></g>
+<g class="n gate" data-id="G4" data-lane="2" role="button" tabindex="0" aria-label="终审 看片，导出，我"><rect class="box" x="390" y="2740" width="148" height="92" rx="5"/><rect class="bd" x="397" y="2748" width="33" height="18" rx="3"/><text class="bt" x="414" y="2761" text-anchor="middle">终审</text><text class="tt" x="435" y="2762">看片，导出</text><text class="hw" x="399" y="2782">看检查单和成片</text><text class="hw" x="399" y="2798">有问题退回对应步</text><path class="ft" d="M390 2808H538V2827q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="2824">成片</text><text class="fr" x="530" y="2824" text-anchor="end">→ 甲方</text></g>
+<g class="n gate" data-id="CL" data-lane="3" role="button" tabindex="0" aria-label="三审 审成品，甲方"><rect class="box" x="558" y="2740" width="148" height="92" rx="5"/><rect class="bd" x="565" y="2748" width="33" height="18" rx="3"/><text class="bt" x="582" y="2761" text-anchor="middle">三审</text><text class="tt" x="603" y="2762">审成品</text><text class="hw" x="567" y="2782">成片、标题、封面</text><text class="hw" x="567" y="2798">只改错，不加要求</text><path class="ft" d="M558 2808H706V2827q0 5 -5 5H563q-5 0 -5 -5Z"/><text class="fo" x="567" y="2824">通过 ↓</text><text class="fr" x="698" y="2824" text-anchor="end">有意见 →</text></g>
+<g class="n bot" data-id="FX3" data-lane="4" role="button" tabindex="0" aria-label=" 分清改多大，制片"><rect class="box" x="726" y="2740" width="148" height="92" rx="5"/><text class="tt" x="735" y="2762">分清改多大</text><text class="hw" x="735" y="2782">小错：退回那一步</text><text class="hw" x="735" y="2798">大改：你先去谈</text><path class="ft" d="M726 2808H874V2827q0 5 -5 5H731q-5 0 -5 -5Z"/><text class="fo" x="735" y="2824">影响清单</text><text class="fr" x="866" y="2824" text-anchor="end">→ 我</text></g>
+<g class="n me" data-id="N16" data-lane="2" role="button" tabindex="0" aria-label=" 发布，我"><rect class="box" x="390" y="2878" width="148" height="92" rx="5"/><text class="tt" x="399" y="2900">发布</text><text class="hw" x="399" y="2920">各平台发布</text><text class="hw" x="399" y="2936">记录链接</text><path class="ft" d="M390 2946H538V2965q0 5 -5 5H395q-5 0 -5 -5Z"/><text class="fo" x="399" y="2962">发布链接</text><text class="fr" x="530" y="2962" text-anchor="end">→ 制片</text></g>
+<g class="n bot" data-id="N17" data-lane="4" role="button" tabindex="0" aria-label=" 复盘，制片"><rect class="box" x="726" y="2878" width="148" height="92" rx="5"/><text class="tt" x="735" y="2900">复盘</text><text class="hw" x="735" y="2920">收齐各 Bot 经验</text><text class="hw" x="735" y="2936">写进项目 MOC</text><path class="ft" d="M726 2946H874V2965q0 5 -5 5H731q-5 0 -5 -5Z"/><text class="fo" x="735" y="2962">复盘记录</text><text class="fr" x="866" y="2962" text-anchor="end">结束</text></g></svg></div></div>
+      </div>
+      <div class="card" id="card"></div>
+    </section>
+  </div>
+</div>
+
+<h2>三、怎么做到：不另起炉灶</h2>
+<p>你的两套 SOP 背后已经有一套完整的调度系统。插件只做两件事：<b>读</b>它的状态画出来，<b>替你说</b>那句话。流程判断仍归 <code>desk.py</code>。</p>
+<div class="pipe">
+  <div><b>flow_steps.py</b>两套流程的唯一真源：步骤、谁做、前置、交付文件、你该说的话</div>
+  <div><b>flowchart.py</b>已经画好的泳道图 SVG。插件直接用它，所以是 1:1</div>
+  <div><b>进度.json</b>每节课 / 每单一份，<code>desk.py</code> 写入 done、running</div>
+  <div class="new"><b>SOP 插件（新）</b>读上面三样着色；看文件在不在自动勾；全勾后发话</div>
+  <div><b>制片</b>收到那句话，照常跑 <code>route.py</code> → <code>desk.py done</code> → 派活</div>
+</div>
+<div class="grid2">
+  <div><b>状态从哪来</b><p>只读 <code>进度.json</code>。插件不写它，避免和 <code>desk.py</code> 抢着写。文件一变，面板几秒内刷新。</p></div>
+  <div><b>图从哪来</b><p>运行 <code>flowchart.py</code> 的同一份布局。以后你改 <code>flow_steps.py</code> 加一步，插件自动跟着变，不用改插件。</p></div>
+  <div><b>清单从哪来</b><p>两类条目。<b>自动条</b>：步骤要求的交付文件（如 <code>6-效率美化.cmproj</code>），文件到位自动打勾，你勾不了。<b>手动条</b>：你自己确认的事（如「开麦克风降噪」）。</p></div>
+  <div><b>推给谁</b><p>推给制片，不直接推给干活的 Bot。你的规矩是「只和制片说话」，制片再按文件证据判定、派活。插件只是替你开口。</p></div>
+</div>
+<div class="note"><p><b>两个限制，先说清楚。</b>① Orca 的插件面板只能放在<b>右侧边栏</b>，所以实际是「左聊天、右 SOP」，与你说的左右相反；侧栏宽度可以拖。② 原图里关卡本来是红色、你的步骤本来是黄色。开了状态着色后，没轮到的步骤一律变淡，红色只留给「进行中」，不会混。</p></div>
+
+<h2>四、需要你拍板</h2>
+<div class="q"><h3>1. 左右方向</h3><p>插件只能在右侧栏：左聊天、右 SOP。</p><p class="rec">建议：接受。另一条路是做成「编辑器标签页」放进主区，但能否和 Bot 聊天并排要先实测。</p></div>
+<div class="q"><h3>2. 全勾之后，自动发还是按一下再发</h3><p>演示里是：全勾 → 3 秒倒计时 → 自动发，倒计时内可撤销。</p><p class="rec">建议：保留倒计时自动发。关卡类（要填原话、选第几个）必须填完才开始倒计时。</p></div>
+<div class="q"><h3>3. 手动清单写在哪</h3><p>默认用每步已有的两行说明当手动条（如「在 Obsidian 写」「照大纲五段」），交付文件当自动条，不用配置就能用。</p><p class="rec">建议：先用默认。哪一步要加自己的条目，在 <code>flow_steps.py</code> 那一步加一个 <code>check</code> 字段，仍然只改一处。</p></div>
+<div class="q"><h3>4. 「Bot 在做」和「等你做」要不要分色</h3><p>都算进行中，都是红色。演示里用节点右上角的小字区分：「等你」「动画师在做」。</p><p class="rec">建议：都用红色，靠小字区分。要不要分色你定。</p></div>
+<div class="q"><h3>5. 同时进行的多个项目</h3><p>面板顶部列出所有进行中的课和商单，点选切换。默认显示最近一次有变化的项目。</p><p class="rec">建议：这样做。</p></div>
+
+<h2>五、分几步做</h2>
+<ol class="steps">
+  <li><b>只读面板</b>：两套泳道图 + 读 <code>进度.json</code> 着色 + 项目切换。验收：拿一节真课对照 <code>desk.py status</code>，颜色一致。</li>
+  <li><b>清单</b>：自动条看文件、手动条可勾，勾选状态存在插件自己的存储里。</li>
+  <li><b>推送</b>：全勾后经 <code>orca orchestration send</code> 发给制片（与 <code>desk.py</code> 派活同一条通道），倒计时与撤销。</li>
+  <li><b>收尾</b>：Orca 状态栏显示「第 6 课 · 等你：录制口播」；GEB 文档、测试、<code>plugin check</code> 截图。</li>
+</ol>
+<p class="dim">插件要运行 Node 代码、读你的视频目录、给制片发消息，所以属于 Orca 的「可信插件」，安装时 Orca 会列出这些权限请你批准。</p>
+
+</div>
+
+<script>
+// ============================================================
+//  演示逻辑：模拟 desk.py 的 ready() 推进规则
+// ============================================================
+const DATA = {"课程": {"lanes": ["制片", "课程策划", "审核", "我", "动画师", "剪辑师"], "steps": [{"id": "S1", "lane": 1, "no": "0", "title": "系列地图", "kind": "bot", "how": ["你开窗口和它聊", "排顺序、切节数"], "needs": [], "files": [], "say": "", "alt": true, "manual": true, "deliver": "<系列目录>/资料文件/系列地图.html、lessons.json"}, {"id": "N0", "lane": 3, "no": "0", "title": "定系列", "kind": "me", "how": ["看系列地图", "对制片说定了"], "needs": [], "files": [], "say": "系列定了：{系列名}", "alt": false, "manual": false, "deliver": "定稿的课表"}, {"id": "N1", "lane": 0, "no": "0", "title": "建全部课", "kind": "bot", "how": ["按课表建两边目录", "空白口播稿"], "needs": ["N0"], "files": ["{项目}/资料文件/进度.json"], "say": "", "alt": false, "manual": false, "deliver": "每节课的 资料文件/进度.json 与空白口播稿"}, {"id": "N2", "lane": 1, "no": "1", "title": "单课大纲", "kind": "bot", "how": ["你开窗口和它聊", "五段，讲清楚为止"], "needs": ["N1"], "files": ["{项目}/资料文件/{名}-课程大纲.html", "{项目}/资料文件/{名}-课程大纲.json"], "say": "", "alt": false, "manual": true, "deliver": "资料文件/{名}-课程大纲.html 与 .json"}, {"id": "G1", "lane": 3, "no": "拍板", "title": "定大纲", "kind": "gate", "how": ["对制片说定了", "制片核对文件"], "needs": ["N2"], "files": [], "say": "第 {序号} 课大纲定了", "alt": false, "manual": false, "deliver": "定稿的大纲"}, {"id": "N3", "lane": 3, "no": "2", "title": "写逐字稿", "kind": "me", "how": ["在 Obsidian 写", "照大纲五段"], "needs": ["G1"], "files": [["{稿}", "(?:[^一-鿿]*[一-鿿]){300}"]], "say": "第 {序号} 课稿子写好了", "alt": false, "manual": false, "deliver": "系列-序号-课名.md"}, {"id": "N4", "lane": 2, "no": "2", "title": "修整口播稿", "kind": "bot", "how": ["原稿一个字不动", "对照做成 HTML"], "needs": ["N3"], "files": ["{项目}/资料文件/{名}-修整对照.html", "{项目}/资料文件/{名}-全部采纳.md", "{项目}/资料文件/{名}-修整自检.json"], "say": "", "alt": false, "manual": false, "deliver": "资料文件/{名}-修整对照.html、{名}-全部采纳.md、{名}-修整自检.json"}, {"id": "G2", "lane": 3, "no": "定稿", "title": "逐条采纳", "kind": "gate", "how": ["看对照改原稿", "改完说稿子定了"], "needs": ["N4"], "files": [["{稿}", "定稿"]], "say": "稿子定了", "alt": false, "manual": false, "deliver": "可以录制的口播稿、资料文件/定稿快照.md"}, {"id": "N5", "lane": 3, "no": "3", "title": "录制口播", "kind": "me", "how": ["Camtasia 录制", "工程与课同名"], "needs": ["G2"], "files": ["{项目}/{名}.cmproj"], "say": "录完了", "alt": false, "manual": false, "deliver": "{名}.cmproj"}, {"id": "N6", "lane": 4, "no": "4", "title": "视频脚本", "kind": "bot", "how": ["逐句写 %% 镜头", "不改一个字"], "needs": ["G2"], "files": ["{项目}/资料文件/{名}-视频脚本自检.json", ["{项目}/资料文件/{名}-视频脚本.md", "same"]], "say": "", "alt": false, "manual": false, "deliver": "资料文件/{名}-视频脚本.md、{名}-视频脚本自检.json"}, {"id": "N7", "lane": 3, "no": "5", "title": "导出原声", "kind": "me", "how": ["导出原声音频", "脚本自动切两段"], "needs": ["N5"], "files": ["{项目}/音频/原声音频.*"], "say": "原声导出了", "alt": false, "manual": false, "deliver": "音频/原声音频、音频/分段/原声音频1.wav…"}, {"id": "N8", "lane": 3, "no": "5", "title": "降噪与识别", "kind": "me", "how": ["分段降噪存 1、2", "剪映识别，退出"], "needs": ["N7"], "files": ["{项目}/音频/降噪音频*.wav", "{drafts}/{名}/draft_content.json"], "say": "降噪和识别好了", "alt": false, "manual": false, "deliver": "音频/降噪音频1.wav…、剪映草稿"}, {"id": "N9", "lane": 5, "no": "5", "title": "口播粗剪", "kind": "bot", "how": ["粗剪", "降噪音频换进工程"], "needs": ["N8"], "files": ["{项目}/字幕/粗剪工作稿.txt", "{项目}/字幕/超级成片.json"], "say": "", "alt": false, "manual": false, "deliver": "字幕/粗剪工作稿.txt、字幕/超级成片.json"}, {"id": "G3", "lane": 3, "no": "审", "title": "审粗剪", "kind": "gate", "how": ["Camtasia 里听一遍", "改完保存退出"], "needs": ["N9"], "files": [], "say": "粗剪审完了", "alt": false, "manual": false, "deliver": "整节课的音频"}, {"id": "N10", "lane": 4, "no": "6", "title": "视频初稿", "kind": "bot", "how": ["读工程配音时长", "审片台里你提意见"], "needs": ["G3", "N6"], "files": ["{项目}/动画/00-全片/index.html"], "say": "", "alt": false, "manual": false, "deliver": "动画/00-全片 审片台"}, {"id": "G4", "lane": 3, "no": "签收", "title": "审片签收", "kind": "gate", "how": ["网页里点画面提意见", "满意了写签收"], "needs": ["N10"], "files": ["{项目}/视频/{名}（无人声）.mp4"], "say": "动画签收了", "alt": false, "manual": false, "deliver": "视频/{名}（无人声）.mp4"}, {"id": "N11", "lane": 3, "no": "7", "title": "改片头高亮", "kind": "me", "how": ["素材库【AI】片头", "改成本期这一节"], "needs": ["G1"], "files": [], "say": "片头改好了", "alt": false, "manual": false, "deliver": "本期片头"}, {"id": "N12", "lane": 5, "no": "7", "title": "导入与收尾", "kind": "bot", "how": ["动画导入工程", "片头背景音乐字幕"], "needs": ["G4", "N11"], "files": ["{项目}/资料文件/{名}-导入动画.json", "{项目}/字幕/字幕精修.srt"], "say": "", "alt": false, "manual": false, "deliver": "资料文件/{名}-导入动画.json、字幕/字幕精修.srt"}, {"id": "N13", "lane": 3, "no": "7", "title": "导出并审", "kind": "gate", "how": ["Cmd+E 导出", "带留白看一遍"], "needs": ["N12"], "files": ["{项目}/{名}.mp4"], "say": "导出审完了", "alt": false, "manual": false, "deliver": "{名}.mp4（含 40 秒留白）"}, {"id": "N14", "lane": 5, "no": "7", "title": "截留白", "kind": "bot", "how": ["cam-trim", "得到成片"], "needs": ["N13"], "files": ["{项目}/{名}（成片）.mp4"], "say": "", "alt": false, "manual": false, "deliver": "{名}（成片）.mp4"}, {"id": "N15", "lane": 0, "no": "", "title": "复盘", "kind": "bot", "how": ["收返工原因", "交给对应 Bot"], "needs": ["N14"], "files": ["{项目}/资料文件/{名}-复盘.md"], "say": "", "alt": false, "manual": false, "deliver": "资料文件/{名}-复盘.md"}]}, "商单": {"lanes": ["编导", "审核", "我", "甲方", "制片", "剪辑师", "动画师", "发行"], "steps": [{"id": "N0", "lane": 2, "no": "0", "title": "发 brief 路径", "kind": "me", "how": ["只发路径给制片", "其余全部自动"], "needs": [], "files": [], "say": "新商单，brief 在 {路径}", "alt": false, "manual": false, "deliver": "brief 路径"}, {"id": "N0b", "lane": 4, "no": "0", "title": "自动立项", "kind": "bot", "how": ["建目录和笔记", "要求抄进 MOC"], "needs": ["N0"], "files": [["{MOC}", "\\^R\\d+\\s*$"]], "say": "", "alt": false, "manual": false, "deliver": "项目目录、笔记目录、MOC 里的 R1、R2…"}, {"id": "N1", "lane": 1, "no": "1", "title": "判断值不值得接", "kind": "bot", "how": ["对照账号主题与旧单", "给 3 个以上切入"], "needs": ["N0b"], "files": ["{项目}/文档/{名}-视频方向.html"], "say": "", "alt": false, "manual": false, "deliver": "文档/项目名称-视频方向.html"}, {"id": "G1", "lane": 2, "no": "拍板", "title": "接不接，选向", "kind": "gate", "how": ["你拍板", "Bot 在这里停下等你"], "needs": ["N1"], "files": [], "say": "接，选第 {几} 个方向，保留 {什么}，去掉 {什么}", "alt": false, "manual": false, "deliver": "选定的切入方向"}, {"id": "END0", "lane": 3, "no": "", "title": "不接，结束", "kind": "client", "how": ["我回复甲方", "制片归档判断理由"], "needs": [], "files": [], "say": "", "alt": true, "manual": false, "deliver": "一条判断样本"}, {"id": "N2", "lane": 0, "no": "2", "title": "视频大纲", "kind": "bot", "how": ["3/5/30 秒钩子", "峰终定律、推销框架"], "needs": ["G1"], "files": ["{项目}/文档/{名}-视频大纲.html"], "say": "", "alt": false, "manual": false, "deliver": "文档/项目名称-视频大纲.html"}, {"id": "N3", "lane": 2, "no": "3", "title": "写逐字稿", "kind": "me", "how": ["照大纲，按真实", "操作自己写"], "needs": ["N2"], "files": ["{笔记}/{名}-逐字稿（人工）.md"], "say": "逐字稿写完了", "alt": false, "manual": false, "deliver": "项目名称-逐字稿（人工）.md"}, {"id": "N3b", "lane": 1, "no": "3", "title": "审查逐字稿", "kind": "bot", "how": ["对 MOC 查漏", "改错字病句标点"], "needs": ["N3"], "files": ["{笔记}/{名}-修改稿（AI）.md"], "say": "", "alt": false, "manual": false, "deliver": "项目名称-修改稿（AI）.md"}, {"id": "N3c", "lane": 2, "no": "3", "title": "定录制稿", "kind": "me", "how": ["看修改稿，人工改", "发给甲方确认"], "needs": ["N3b"], "files": [["{笔记}/{名}-录制稿.md", "clean"]], "say": "录制稿定了，发甲方一审了", "alt": false, "manual": false, "deliver": "项目名称-录制稿.md"}, {"id": "G2", "lane": 3, "no": "一审", "title": "审文案", "kind": "gate", "how": ["书面确认后", "录制稿冻结"], "needs": ["N3c"], "files": [], "say": "甲方一审过了，原话是：{原话}", "alt": false, "manual": false, "deliver": "书面确认"}, {"id": "FX1", "lane": 4, "no": "", "title": "记甲方意见", "kind": "bot", "how": ["逐字写进 MOC", "列受影响的句子"], "needs": [], "files": [], "say": "甲方有意见，原话是：{原话}", "alt": true, "manual": false, "deliver": "MOC 新要求、影响清单"}, {"id": "N13a", "lane": 2, "no": "13", "title": "起标题", "kind": "me", "how": ["等甲方时写", "20–30 个标题"], "needs": ["N3c"], "files": ["{笔记}/{名}-标题清单.md"], "say": "标题写好了", "alt": false, "manual": false, "deliver": "20–30 个标题"}, {"id": "N5", "lane": 0, "no": "5", "title": "视频脚本", "kind": "bot", "how": ["逐句写镜头", "导出 B-roll 清单"], "needs": ["G2"], "files": [["{笔记}/{名}-视频脚本.md", "same"], "{项目}/文档/{名}-B-roll清单.md"], "say": "", "alt": false, "manual": false, "deliver": "项目名称-视频脚本.md、B-roll 清单"}, {"id": "N6", "lane": 5, "no": "6", "title": "克隆音频", "kind": "bot", "how": ["逐句生成你的声音", "去停顿后拼接"], "needs": ["G2"], "files": ["{项目}/音频/克隆音频.wav"], "say": "", "alt": false, "manual": false, "deliver": "音频/克隆音频.wav、逐句时间表"}, {"id": "N13", "lane": 7, "no": "13", "title": "标题与简介", "kind": "bot", "how": ["筛 3 个并优化", "写简介和长尾标签"], "needs": ["G2", "N13a"], "files": ["{笔记}/{名}-标题简介.md"], "say": "", "alt": false, "manual": false, "deliver": "3 个标题、简介、标签"}, {"id": "N4", "lane": 2, "no": "4", "title": "截 B-roll 素材", "kind": "me", "how": ["照清单逐项截图", "文件名带镜号"], "needs": ["N5"], "files": ["{项目}/B-roll/S*"], "say": "B-roll 截完了", "alt": false, "manual": false, "deliver": "B-roll/S03-授权页面.png 等"}, {"id": "N6b", "lane": 2, "no": "6", "title": "听克隆音频", "kind": "me", "how": ["从头听到尾", "错读让剪辑师重做"], "needs": ["N6"], "files": [], "say": "克隆音频没问题｜第 {几} 句读错了，应该读 {读法}", "alt": false, "manual": false, "deliver": "确认过的克隆音频、总时长"}, {"id": "N13b", "lane": 2, "no": "13", "title": "标题三选一", "kind": "gate", "how": ["选一个，或让它", "再改一版"], "needs": ["N13"], "files": [], "say": "标题用第 {几} 个", "alt": false, "manual": false, "deliver": "选定标题"}, {"id": "N14", "lane": 7, "no": "14", "title": "五种封面小样", "kind": "bot", "how": ["封面 出 3:4", "五种不同风格"], "needs": ["N13b"], "files": [["{项目}/封面/小样/*", 5]], "say": "", "alt": false, "manual": false, "deliver": "封面小样 5 张"}, {"id": "N14c", "lane": 2, "no": "14", "title": "选封面风格", "kind": "gate", "how": ["五选一，定主副", "标题和重点元素"], "needs": ["N14"], "files": [], "say": "封面用第 {几} 种，主标题 {…}，副标题 {…}，重点元素 {…}", "alt": false, "manual": false, "deliver": "封面风格与文字"}, {"id": "N14b", "lane": 7, "no": "14", "title": "三比例封面", "kind": "bot", "how": ["3:4、4:3、16:9", "存到 封面/"], "needs": ["N14c"], "files": ["{项目}/封面/3-4.*", "{项目}/封面/4-3.*", "{项目}/封面/16-9.*"], "say": "", "alt": false, "manual": false, "deliver": "封面/3-4、4-3、16-9"}, {"id": "N7", "lane": 6, "no": "7", "title": "视频初稿", "kind": "bot", "how": ["全片都由 AI 画", "从头到尾有画面"], "needs": ["N5", "N4", "N6b"], "files": [["{项目}/AI动画/初稿说明.md", "https?://"]], "say": "", "alt": false, "manual": false, "deliver": "审片台网址、初稿影片"}, {"id": "N7r", "lane": 2, "no": "7", "title": "审片", "kind": "me", "how": ["在审片台指着画面", "提修改，来回改"], "needs": ["N7"], "files": [], "say": "初稿可以，发甲方二审了｜{几} 秒那里 {怎么改}", "alt": false, "manual": false, "deliver": "送审的初稿"}, {"id": "G3", "lane": 3, "no": "二审", "title": "审 AI 初稿", "kind": "gate", "how": ["看画面和节奏", "文案不再动"], "needs": ["N7r"], "files": [], "say": "甲方二审过了，原话是：{原话}", "alt": false, "manual": false, "deliver": "书面确认"}, {"id": "FX2", "lane": 4, "no": "", "title": "分清改什么", "kind": "bot", "how": ["改画面：给动画师", "改文案：退回一审"], "needs": [], "files": [], "say": "甲方对初稿有意见，原话是：{原话}", "alt": true, "manual": false, "deliver": "MOC 新要求、影响清单"}, {"id": "N8", "lane": 2, "no": "8", "title": "录口播", "kind": "me", "how": ["照录制稿一句句读", "导出原声音频"], "needs": ["G3"], "files": ["{项目}/音频/原声音频.*"], "say": "口播录好了，原声导出来了", "alt": false, "manual": false, "deliver": "音频/原声音频"}, {"id": "N8b", "lane": 2, "no": "8", "title": "识别与降噪", "kind": "me", "how": ["剪映识别字幕", "同时 Adobe 降噪"], "needs": ["N8"], "files": ["{项目}/音频/降噪音频*"], "say": "降噪和字幕识别好了，剪映和 Camtasia 都退了", "alt": false, "manual": false, "deliver": "剪映草稿、音频/降噪音频"}, {"id": "N10a", "lane": 2, "no": "10", "title": "录真实画面", "kind": "me", "how": ["粗剪的同时", "照着真实操作录"], "needs": ["N8b"], "files": [], "say": "录屏录完了", "alt": false, "manual": false, "deliver": "录屏素材"}, {"id": "N9", "lane": 5, "no": "9", "title": "口播粗剪", "kind": "bot", "how": ["粗剪", "pull、复核、push"], "needs": ["N8b"], "files": [["{项目}/字幕/超级成片.json", "pushed_at"]], "say": "", "alt": false, "manual": false, "deliver": "Camtasia 两轨对照工程"}, {"id": "N9b", "lane": 2, "no": "9", "title": "听粗剪", "kind": "me", "how": ["从头听，拖回错删", "合拢并删上轨"], "needs": ["N9"], "files": [], "say": "粗剪听完了，已经合拢", "alt": false, "manual": false, "deliver": "定稿口播"}, {"id": "N10b", "lane": 2, "no": "10", "title": "精剪", "kind": "me", "how": ["录屏对准口播", "导出整片"], "needs": ["N9b", "N10a"], "files": ["{项目}/*.mp4"], "say": "精剪完，整片导出了", "alt": false, "manual": false, "deliver": "精剪工程、整片导出"}, {"id": "N11b", "lane": 6, "no": "11", "title": "透明图层", "kind": "bot", "how": ["补录屏做不到的", "旧代码自己判断用"], "needs": ["N10b"], "files": ["{项目}/AI动画/成片-透明/全片覆盖层-v*.mov", "{项目}/AI动画/补画面说明.md"], "say": "", "alt": false, "manual": false, "deliver": "AI动画/成片-透明/全片覆盖层-vN.mov、补画面说明"}, {"id": "N11c", "lane": 2, "no": "11", "title": "审图层，置顶", "kind": "me", "how": ["审片台提修改", "满意后放最上层"], "needs": ["N11b"], "files": [], "say": "图层放好了，Camtasia 退了｜{几} 秒那里 {怎么改}", "alt": false, "manual": false, "deliver": "放好图层的工程"}, {"id": "N12", "lane": 5, "no": "12", "title": "视频收尾", "kind": "bot", "how": ["收尾 加字幕", "和进度条"], "needs": ["N11c"], "files": ["{项目}/字幕/字幕精修.srt"], "say": "", "alt": false, "manual": false, "deliver": "带字幕和进度条的工程、字幕精修.srt"}, {"id": "N15", "lane": 1, "no": "", "title": "发布前检查", "kind": "bot", "how": ["字幕标题简介封面", "按 MOC 逐条对"], "needs": ["N12", "N14b"], "files": ["{项目}/文档/{名}-发布检查单.md"], "say": "", "alt": false, "manual": false, "deliver": "发布检查单"}, {"id": "G4", "lane": 2, "no": "终审", "title": "看片，导出", "kind": "gate", "how": ["看检查单和成片", "有问题退回对应步"], "needs": ["N15"], "files": [], "say": "检查单看过了，成片发甲方三审了", "alt": false, "manual": false, "deliver": "成片 mp4"}, {"id": "CL", "lane": 3, "no": "三审", "title": "审成品", "kind": "gate", "how": ["成片、标题、封面", "只改错，不加要求"], "needs": ["G4"], "files": [], "say": "甲方三审过了，原话是：{原话}", "alt": false, "manual": false, "deliver": "发布许可"}, {"id": "FX3", "lane": 4, "no": "", "title": "分清改多大", "kind": "bot", "how": ["小错：退回那一步", "大改：你先去谈"], "needs": [], "files": [], "say": "甲方三审有意见，原话是：{原话}", "alt": true, "manual": false, "deliver": "MOC 新要求、影响清单"}, {"id": "N16", "lane": 2, "no": "", "title": "发布", "kind": "me", "how": ["各平台发布", "记录链接"], "needs": ["CL"], "files": [], "say": "发布了，链接是：{链接}", "alt": false, "manual": false, "deliver": "发布链接"}, {"id": "N17", "lane": 4, "no": "", "title": "复盘", "kind": "bot", "how": ["收齐各 Bot 经验", "写进项目 MOC"], "needs": ["N16"], "files": ["{项目}/文档/{名}-复盘.md"], "say": "", "alt": false, "manual": false, "deliver": "复盘记录"}]}};
+
+// ---- 模拟的项目与当前进度 ----
+const MOCK = {
+  课程: {
+    proj: '个人知识管理 · 第 6 课 效率美化', name: '6-效率美化', prefix: '第 6 课：', fill: {序号: '6', 系列名: '以人为本'},
+    done: ['S1','N0','N1','N2','G1','N3','N4','G2'], running: ['N6'],
+    files: ['{项目}/资料文件/定稿快照.md'],
+    log: [
+      ['me', '第 6 课：稿子定了'],
+      ['bot', '完成：定稿 逐条采纳。定稿检查通过，已存定稿快照。\n已派出：4 视频脚本｜动画师\n等你：3 录制口播、7 改片头高亮'],
+    ],
+  },
+  商单: {
+    proj: '商单 · 云栈笔记', name: '云栈笔记', prefix: '云栈笔记：', fill: {},
+    done: ['N0','N0b','N1','G1','N2','N3','N3b','N3c','G2','N13a','N13'], running: ['N5','N6'],
+    files: [],
+    log: [
+      ['me', '云栈笔记：甲方一审过了，原话是：可以，就这版'],
+      ['bot', '完成：一审 审文案。录制稿已冻结。\n已派出：5 视频脚本｜编导、6 克隆音频｜剪辑师\n等你：13 标题三选一'],
+    ],
+  },
+};
+
+const S = {};      // 每套流程的运行时状态
+let F = '课程';     // 当前流程
+let sel = null;    // 当前选中步骤 id
+let timer = null;  // 倒计时
+
+for (const f of Object.keys(DATA)) {
+  const m = MOCK[f], st = {};
+  m.done.forEach(i => st[i] = 'done');
+  m.running.forEach(i => st[i] = 'running');
+  S[f] = {st, ticks: {}, files: new Set(m.files), log: m.log.slice(), say: {}};
+}
+
+const steps = () => DATA[F].steps;
+const byId = id => steps().find(s => s.id === id);
+const lane = s => DATA[F].lanes[s.lane];
+const main = () => steps().filter(s => !s.alt);
+const isHuman = s => s.kind !== 'bot';
+const label = s => (s.no + ' ' + s.title).trim();
+
+// 与 desk.py ready() 同一规则：没做完、没在做、前置全部完成
+function ready() {
+  const st = S[F].st;
+  return main().filter(s => !st[s.id] && s.needs.every(n => st[n] === 'done'));
+}
+
+// 演示里制片会立刻把可派的 Bot 步骤派出去（手动找 Bot 的除外）
+function autoDispatch() {
+  const out = [];
+  for (const s of ready()) if (s.kind === 'bot' && !s.manual) { S[F].st[s.id] = 'running'; out.push(s); }
+  return out;
+}
+
+function status(s) {
+  const st = S[F].st[s.id];
+  if (st === 'done') return 'done';
+  if (st === 'running') return 'act';
+  if (!s.alt && ready().includes(s)) return 'act';
+  return 'todo';
+}
+
+function tagText(s) {
+  const k = status(s);
+  if (k === 'done') return '✓';
+  if (k !== 'act') return '';
+  if (S[F].st[s.id] === 'running') return lane(s) + '在做';
+  if (s.manual) return '等你去聊';
+  return lane(s) === '甲方' ? '等甲方' : '等你';
+}
+
+// ---- 泳道图着色 ----
+const NS = 'http://www.w3.org/2000/svg';
+function paint() {
+  const root = document.querySelector(`[data-flow="${F}"] .flow`);
+  root.querySelectorAll('.n').forEach(g => {
+    const s = byId(g.dataset.id);
+    if (!s) return;
+    const k = status(s);
+    g.classList.remove('st-done', 'st-act', 'st-todo', 'sel');
+    g.classList.add('st-' + k);
+    if (s.id === sel) g.classList.add('sel');
+    g.querySelectorAll('.tg').forEach(x => x.remove());
+    const t = tagText(s);
+    if (!t) return;
+    const box = g.querySelector('.box');
+    const x = +box.getAttribute('x') + +box.getAttribute('width'), y = +box.getAttribute('y');
+    const w = t === '✓' ? 22 : 12 * t.length + 10;
+    const grp = document.createElementNS(NS, 'g'); grp.setAttribute('class', 'tg');
+    const r = document.createElementNS(NS, 'rect');
+    Object.entries({class: 'tagbg ' + (k === 'done' ? 'done' : 'act'), x: x - w + 6, y: y - 9, width: w, height: 20, rx: 10}).forEach(([a, v]) => r.setAttribute(a, v));
+    const tx = document.createElementNS(NS, 'text');
+    Object.entries({class: 'tag', x: x - w / 2 + 6, y: y + 5, 'text-anchor': 'middle'}).forEach(([a, v]) => tx.setAttribute(a, v));
+    tx.textContent = t;
+    grp.append(r, tx); g.append(grp);
+  });
+  const all = main(), n = all.filter(s => S[F].st[s.id] === 'done').length;
+  document.getElementById('cnt').textContent = `${n} / ${all.length} 步`;
+  document.getElementById('meter').style.transform = `scaleX(${n / all.length})`;
+  document.getElementById('proj').textContent = MOCK[F].proj;
+}
+
+// ---- 清单：自动条 = 交付文件；手动条 = 步骤的两行说明 ----
+function fileLabel(f) {
+  const p = Array.isArray(f) ? f[0] : f;
+  return p.replace(/\{项目\}\/|\{笔记\}\/|\{drafts\}\//g, '').replace(/\{名\}/g, MOCK[F].name).replace('{稿}', '口播稿');
+}
+function checklist(s) {
+  const items = s.how.map((t, i) => ({key: 'm' + i, text: t, auto: false}));
+  // 前置步骤的交付也作为「已到位」的自动条，演示里只取本步自己的
+  s.files.forEach((f, i) => items.push({key: 'f' + i, text: fileLabel(f), auto: true, path: Array.isArray(f) ? f[0] : f}));
+  // 演示专用：录制口播在原流程里不查文件，这里补一条工程文件，展示自动条
+  if (F === '课程' && s.id === 'N5' && !s.files.length) items.push({key: 'f0', text: MOCK[F].name + '.cmproj 在课目录里', auto: true, path: '{项目}/{名}.cmproj'});
+  return items;
+}
+function checked(s, it) {
+  return it.auto ? S[F].files.has(it.path) : !!(S[F].ticks[s.id] || {})[it.key];
+}
+
+// ---- 你要说的话：拆出变体与占位 ----
+function sayParts(s) {
+  const variants = s.say.split('｜');
+  const pick = (S[F].say[s.id] || {}).v || 0;
+  const tpl = variants[Math.min(pick, variants.length - 1)];
+  const holes = [...tpl.matchAll(/\{([^}]+)\}/g)].map(m => m[1]).filter(h => !(h in MOCK[F].fill));
+  return {variants, pick, tpl, holes};
+}
+function sentence(s) {
+  const {tpl} = sayParts(s), vals = (S[F].say[s.id] || {}).vals || {};
+  let t = tpl.replace(/\{([^}]+)\}/g, (_, h) => MOCK[F].fill[h] ?? (vals[h] || `{${h}}`));
+  // 课程的话自带「第 N 课」就不再加前缀；route.py 靠项目名分流
+  if (!/第 \d+ 课/.test(t)) t = MOCK[F].prefix + t;
+  return t;
+}
+function complete(s) {
+  const {holes} = sayParts(s), vals = (S[F].say[s.id] || {}).vals || {};
+  return checklist(s).every(it => checked(s, it)) && holes.every(h => (vals[h] || '').trim());
+}
+
+// ---- 步骤卡 ----
+function esc(t) { return String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c])); }
+function card() {
+  const el = document.getElementById('card');
+  const s = byId(sel);
+  if (!s) { el.innerHTML = '<p class="dim">点泳道图里的任意步骤，看它的清单与状态。</p>'; return; }
+  const k = status(s), st = S[F].st[s.id];
+  const pill = k === 'done' ? '<span class="pill done">已完成</span>' : k === 'act' ? `<span class="pill act">${esc(tagText(s))}</span>` : '<span class="pill">未开始</span>';
+  let h = `<h4>${esc(label(s))}${pill}</h4><p class="who">${esc(lane(s))} · 交付：${esc(s.deliver.replace(/\{名\}/g, MOCK[F].name).replace(/项目名称/g, MOCK[F].name))}</p>`;
+  if (k === 'done') {
+    h += '<p>这一步已经完成。证据与原话记在 <code>进度.json</code>。</p>';
+  } else if (k === 'todo') {
+    const wait = s.needs.filter(n => S[F].st[n] !== 'done').map(n => label(byId(n)));
+    h += wait.length ? `<p>还没轮到。先要完成：${esc(wait.join('、'))}</p>` : '<p class="dim">分支步骤：只在退回或不接时出现。</p>';
+  } else if (st === 'running' || (s.kind === 'bot' && !s.manual)) {
+    h += `<p>派活信已发给 <b>${esc(lane(s))}</b>。它回信后，制片自动核对交付文件，再派下一步。这一步你不用勾。</p>`;
+  } else if (s.manual) {
+    h += `<p>这一步要你自己开窗口和 <b>${esc(lane(s))}</b> 聊。聊定、文件生成后，下一步「拍板」会变红。</p>`;
+  } else if (lane(s) === '甲方') {
+    h += '<p>等甲方回复。拿到甲方原话后，填进下面发给制片。</p>' + sayBox(s);
+  } else {
+    const items = checklist(s);
+    h += '<ul class="chk">' + items.map(it => {
+      const ok = checked(s, it);
+      return `<li class="${ok ? 'ok' : ''}"><input type="checkbox" data-k="${it.key}" ${ok ? 'checked' : ''} ${it.auto ? 'data-auto="1" title="演示：点一下当作文件已到位"' : ''}><span class="t">${esc(it.text)}</span>${it.auto ? '<span class="auto">自动检测文件</span>' : ''}</li>`;
+    }).join('') + '</ul>' + sayBox(s);
+  }
+  el.innerHTML = h;
+}
+function sayBox(s) {
+  if (!s.say) return '';
+  const {variants, pick, holes} = sayParts(s), vals = (S[F].say[s.id] || {}).vals || {};
+  let h = '<div class="say">';
+  if (variants.length > 1) h += variants.map((v, i) => `<label><input type="radio" name="v" data-v="${i}" ${i === pick ? 'checked' : ''}>${esc(v)}</label>`).join('');
+  h += holes.map(x => `<label>${esc(x)}<input type="text" data-h="${esc(x)}" value="${esc(vals[x] || '')}" placeholder="填 ${esc(x)}"></label>`).join('');
+  h += '</div>';
+  const ok = complete(s);
+  h += `<div class="send ${ok ? 'armed' : ''}" id="send">${ok ? `<span id="cd">3</span> 秒后发给制片：<q>${esc(sentence(s))}</q><button id="undo">撤销</button>` : `全部勾完后，自动发给制片：<q>${esc(sentence(s))}</q>`}</div>`;
+  return h;
+}
+
+// ---- 倒计时与发送 ----
+function arm() {
+  clearInterval(timer); timer = null;
+  const s = byId(sel);
+  if (!s || status(s) !== 'act' || !isHuman(s) || !complete(s)) return;
+  let n = 3;
+  timer = setInterval(() => {
+    n -= 1;
+    const cd = document.getElementById('cd');
+    if (cd) cd.textContent = n;
+    if (n <= 0) { clearInterval(timer); timer = null; send(s); }
+  }, 1000);
+}
+function send(s) {
+  const text = sentence(s);
+  push('me', text);
+  setTimeout(() => {
+    const before = new Set(ready().map(x => x.id));
+    S[F].st[s.id] = 'done';
+    const sent = autoDispatch();
+    const now = ready().filter(x => isHuman(x) || x.manual);
+    let r = `完成：${label(s)}。`;
+    if (sent.length) r += `\n已派出：` + sent.map(x => `${label(x)}｜${lane(x)}`).join('、');
+    if (now.length) r += `\n等你：` + now.map(label).join('、');
+    if (!sent.length && !now.length) r += '\n没有新的步骤解锁。';
+    push('bot', r);
+    const next = now.find(x => !before.has(x.id)) || now[0];
+    sel = next ? next.id : null;
+    render();
+  }, 900);
+}
+function push(who, text) {
+  S[F].log.push([who, text, true]);
+  drawLog();
+}
+function drawLog() {
+  const el = document.getElementById('log');
+  el.innerHTML = S[F].log.map(([w, t, fresh]) =>
+    `<div class="msg ${w === 'me' ? 'mine' : ''} ${fresh ? 'new' : ''}"><span class="ava ${w === 'me' ? 'me' : ''}">${w === 'me' ? '民' : '制'}</span><div class="bub">${esc(t)}${w === 'me' && fresh ? '<small>由 SOP 插件代发</small>' : ''}</div></div>`).join('');
+  S[F].log.forEach(x => x[2] = false);
+  el.scrollTop = el.scrollHeight;
+}
+
+function render() { paint(); card(); arm(); }
+
+// ---- 事件 ----
+document.getElementById('canvas').addEventListener('click', e => {
+  const g = e.target.closest('.n');
+  if (g) { sel = g.dataset.id; render(); return; }
+  const b = e.target.closest('.heads button');
+  if (b) {
+    const flow = b.closest('.flow'), on = !b.classList.contains('on');
+    flow.querySelectorAll('.heads button').forEach(x => x.classList.remove('on'));
+    flow.classList.toggle('only', on);
+    flow.querySelectorAll('.n').forEach(n => n.classList.toggle('hit', on && n.dataset.lane === b.dataset.lane));
+    if (on) b.classList.add('on');
+  }
+});
+document.getElementById('card').addEventListener('change', e => {
+  const s = byId(sel); if (!s) return;
+  const t = e.target;
+  if (t.dataset.k) {
+    if (t.dataset.auto) {
+      const it = checklist(s).find(i => i.key === t.dataset.k);
+      t.checked ? S[F].files.add(it.path) : S[F].files.delete(it.path);
+    } else {
+      (S[F].ticks[s.id] ||= {})[t.dataset.k] = t.checked;
+    }
+    render();
+  } else if (t.dataset.v) {
+    (S[F].say[s.id] ||= {}).v = +t.dataset.v; render();
+  }
+});
+document.getElementById('card').addEventListener('input', e => {
+  const s = byId(sel), t = e.target; if (!s || !t.dataset.h) return;
+  const o = (S[F].say[s.id] ||= {}); (o.vals ||= {})[t.dataset.h] = t.value;
+  // 只刷新发送条，保住输入焦点
+  const box = document.getElementById('send');
+  const ok = complete(s);
+  box.className = 'send' + (ok ? ' armed' : '');
+  box.innerHTML = ok ? `<span id="cd">3</span> 秒后发给制片：<q>${esc(sentence(s))}</q><button id="undo">撤销</button>` : `全部勾完后，自动发给制片：<q>${esc(sentence(s))}</q>`;
+  arm();
+});
+document.getElementById('card').addEventListener('click', e => {
+  if (e.target.id !== 'undo') return;
+  clearInterval(timer); timer = null;
+  const box = document.getElementById('send');
+  box.className = 'send'; box.innerHTML = '已撤销。改一下清单会重新倒计时。';
+});
+document.getElementById('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  F = b.dataset.f;
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('[data-flow]').forEach(d => d.hidden = d.dataset.flow !== F);
+  sel = defaultSel();
+  drawLog(); render();
+});
+document.getElementById('zoom').addEventListener('click', e => {
+  const c = document.getElementById('canvas'), full = c.classList.toggle('full');
+  e.target.textContent = full ? '适应宽度' : '原尺寸';
+});
+
+function defaultSel() {
+  const r = ready().find(s => isHuman(s) && lane(s) !== '甲方');
+  return r ? r.id : null;
+}
+
+document.querySelector('[data-flow="商单"] .flow').classList.add('sd');
+sel = defaultSel();
+drawLog(); render();
+</script>
+</body>
+</html>
