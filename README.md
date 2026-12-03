@@ -13,7 +13,7 @@ Orca 右侧栏的 SOP 泳道图面板。它把一条多 Bot 协作的 SOP 画成
 ## 目录
 
 1. [它做什么](#它做什么)
-2. [创作过程：从一份 SOP HTML 到插件](#创作过程从一份-sop-html-到插件)
+2. [创作过程：从文字 SOP 到插件](#创作过程从文字-sop-到插件)
 3. [设计原则](#设计原则)
 4. [架构与数据流](#架构与数据流)
 5. [做一个你自己的版本](#做一个你自己的版本)
@@ -36,25 +36,202 @@ Orca 右侧栏的 SOP 泳道图面板。它把一条多 Bot 协作的 SOP 画成
 
 ---
 
-## 创作过程：从一份 SOP HTML 到插件
+## 创作过程：从文字 SOP 到插件
 
-### 第 0 步：起点是一份已经存在的 SOP
+整个插件分三个阶段做出来。**前两个阶段和插件无关，却决定了插件好不好做。**
 
-作者先有一套多 Bot 协作的视频生产流程（课程、商单、内容三条）。每条流程都由一个「调度」Skill 驱动，由三部分组成：
+```mermaid
+flowchart LR
+  A["阶段一<br/>用文字写清楚 SOP"] --> B["阶段二<br/>AI 整理成 HTML 团队方案<br/>（流程数据 + 泳道图）"]
+  B --> C{"逐步检查<br/>SOP 与流程无误？"}
+  C -- 有问题 --> B
+  C -- 无误 --> D["阶段三<br/>AI 把流程写进插件"]
+```
 
-| 文件 | 作用 |
+### 阶段一：用文字写清楚 SOP
+
+先不碰任何工具。用自己的话，按顺序写下一个项目从接单到发布的每一步。
+
+示例：[`docs/示例/商单创作_SOP.md`](docs/示例/商单创作_SOP.md)（作者的商单 SOP 原文，路径已脱敏）。节选：
+
+> **1. Brief 判断**
+> 我将甲方的 brief 发到群组后，需要有一个 Bot，根据我账号的当前主题以及里面的需求，为我判断这个商单值不值得接。如果接的话，应该从哪个方面切入来介绍它。
+> 他给出的成果文件是以 HTML 的格式，放在 `项目文件夹/文档` 文件夹中，并用 `项目名称-视频方向` 为后缀。
+> 我会根据他提供的几种切入方向来判断究竟选择哪一种。
+
+每一步都写清楚下面 4 件事，AI 才能把它变成流程：
+
+| 要写清的事 | 示例 |
 |---|---|
-| `flow_steps.py` | 流程的唯一定义。`LANES` 是角色（泳道），`STEPS` 是步骤：谁做（`lane`）、做什么（`how`）、依赖哪些步骤（`needs`）、交付哪些文件（`files`）、完成时说哪句话（`say`） |
-| `desk.py` | 调度台。调度 Bot（作者叫它「制片」）运行它来立项、派活、标记完成。它是 `进度.json` 的**唯一写者** |
-| `flowchart.py` | 画图脚本。读 `flow_steps.py`，画出泳道图 SVG |
+| 谁做：我自己，还是一个 Bot | 「需要有一个 Bot 为我判断……」「我会自己梳理口播文案」 |
+| 做什么，按什么标准 | 「大纲必须符合峰终定律」「开头 3 秒、5 秒、30 秒要有钩子」 |
+| 产出放哪里、叫什么名字 | 「放在 `项目文件夹/文档`，用 `项目名称-视频大纲` 为后缀」 |
+| 我在哪里审查、选择 | 「我会从几种切入方向里选一种」「我会从头到尾审查一遍」 |
 
-这三份脚本生成了一份 **《Bot 团队方案》HTML**。HTML 里有泳道图（每个角色一条泳道，每个步骤一个节点）、逐步清单、各 Bot 的配置稿、「你对制片说什么」对照表。
+产出文件的位置和名字最重要。后面的调度脚本靠它们判断一步有没有真正完成。
 
-**这份 HTML 就是交给 AI 的素材。** AI 不需要另外理解流程，HTML 里已经把流程画清楚了。
+### 阶段二：让 AI 把文字 SOP 整理成 HTML 团队方案
 
-### 第 1 步：原始提示词
+把文字 SOP 交给 AI，让它整理成一份 HTML 格式的《Bot 团队方案》。AI 做了两件事：
 
-作者把两份 SOP HTML 的路径和下面这段话发给 AI（Claude Code）。路径已脱敏，其余是原话：
+1. **把文字拆成数据**，写进 `flow_steps.py`：
+   - 角色（泳道）：编导、审核、我、甲方、制片（调度 Bot）、剪辑师、动画师、发行
+   - 步骤：每一步属于哪条泳道、依赖哪几步（`needs`）、交付哪些文件（`files`）、完成时对制片说哪句话（`say`）
+   - 关卡：要我或甲方拍板的步骤，画成红色
+   - 并行区：哪些步骤可以同时做（比如录制稿定了以后，脚本、克隆音频、标题可以同时开工）
+2. **用 `flowchart.py` 把数据画成泳道图**，和逐步清单、各 Bot 配置稿、「你对制片说什么」对照表一起放进 HTML。
+
+下面是商单流程的结构，由 `flow_steps.py` 自动生成。在 GitHub 上可以拖动、放大和缩小（图右上角有按钮）。橙色是我做的步骤，青色是 Bot 做的步骤，红色是关卡，虚线是退回修改。
+
+```mermaid
+flowchart TB
+  subgraph P0["立项与方向"]
+    direction TB
+    N0["0 发 brief 路径<br/><small>我</small>"]:::me
+    N0b["0 自动立项<br/><small>制片</small>"]:::bot
+    N1["1 判断值不值得接<br/><small>审核</small>"]:::bot
+    G1["拍板 接不接，选向<br/><small>我</small>"]:::gate
+    END0["不接，结束<br/><small>甲方</small>"]:::client
+  end
+  subgraph P2["大纲与文案"]
+    direction TB
+    N2["2 视频大纲<br/><small>编导</small>"]:::bot
+    N3["3 写逐字稿<br/><small>我</small>"]:::me
+    N3b["3 审查逐字稿<br/><small>审核</small>"]:::bot
+    N3c["3 定录制稿<br/><small>我</small>"]:::me
+    G2["一审 审文案<br/><small>甲方</small>"]:::gate
+    FX1[" 记甲方意见<br/><small>制片</small>"]:::bot
+    N13a["13 起标题<br/><small>我</small>"]:::me
+  end
+  subgraph P5["并行区一"]
+    direction TB
+    N5["5 视频脚本<br/><small>编导</small>"]:::bot
+    N6["6 克隆音频<br/><small>剪辑师</small>"]:::bot
+    N13["13 标题与简介<br/><small>发行</small>"]:::bot
+    N4["4 截 B-roll 素材<br/><small>我</small>"]:::me
+    N6b["6 听克隆音频<br/><small>我</small>"]:::me
+    N13b["13 标题三选一<br/><small>我</small>"]:::gate
+    N14["14 五种封面小样<br/><small>发行</small>"]:::bot
+    N14c["14 选封面风格<br/><small>我</small>"]:::gate
+    N14b["14 三比例封面<br/><small>发行</small>"]:::bot
+  end
+  subgraph P10["初稿送审"]
+    direction TB
+    N7["7 视频初稿<br/><small>动画师</small>"]:::bot
+    N7r["7 审片<br/><small>我</small>"]:::me
+    G3["二审 审 AI 初稿<br/><small>甲方</small>"]:::gate
+    FX2[" 分清改什么<br/><small>制片</small>"]:::bot
+  end
+  subgraph P12["录制粗剪"]
+    direction TB
+    N8["8 录口播<br/><small>我</small>"]:::me
+    N8b["8 识别与降噪<br/><small>我</small>"]:::me
+    N10a["10 录真实画面<br/><small>我</small>"]:::me
+    N9["9 口播粗剪<br/><small>剪辑师</small>"]:::bot
+  end
+  subgraph P15["精剪叠加"]
+    direction TB
+    N9b["9 听粗剪<br/><small>我</small>"]:::me
+    N10b["10 精剪<br/><small>我</small>"]:::me
+    N11b["11 透明图层<br/><small>动画师</small>"]:::bot
+    N11c["11 审图层，置顶<br/><small>我</small>"]:::me
+  end
+  subgraph P18["收尾发布"]
+    direction TB
+    N12["12 视频收尾<br/><small>剪辑师</small>"]:::bot
+    N15[" 发布前检查<br/><small>审核</small>"]:::bot
+    G4["终审 看片，导出<br/><small>我</small>"]:::gate
+    CL["三审 审成品<br/><small>甲方</small>"]:::gate
+    FX3[" 分清改多大<br/><small>制片</small>"]:::bot
+    N16[" 发布<br/><small>我</small>"]:::me
+    N17[" 复盘<br/><small>制片</small>"]:::bot
+  end
+  N0 --> N0b
+  N0b --> N1
+  N1 --> G1
+  G1 --> N2
+  N2 --> N3
+  N3 --> N3b
+  N3b --> N3c
+  N3c --> G2
+  N3c --> N13a
+  G2 --> N5
+  G2 --> N6
+  G2 --> N13
+  N13a --> N13
+  N5 --> N4
+  N6 --> N6b
+  N13 --> N13b
+  N13b --> N14
+  N14 --> N14c
+  N14c --> N14b
+  N5 --> N7
+  N4 --> N7
+  N6b --> N7
+  N7 --> N7r
+  N7r --> G3
+  G3 --> N8
+  N8 --> N8b
+  N8b --> N10a
+  N8b --> N9
+  N9 --> N9b
+  N9b --> N10b
+  N10a --> N10b
+  N10b --> N11b
+  N11b --> N11c
+  N11c --> N12
+  N12 --> N15
+  N14b --> N15
+  N15 --> G4
+  G4 --> CL
+  CL --> N16
+  N16 --> N17
+  G1 -.不接.-> END0
+  G2 -.有意见.-> FX1
+  FX1 -.退回修改.-> N3c
+  G3 -.有意见.-> FX2
+  FX2 -.改画面.-> N7
+  CL -.有意见.-> FX3
+  classDef me fill:#3a2a10,stroke:#d4a020,color:#f5e6c8
+  classDef bot fill:#10282c,stroke:#5fb8c4,color:#d8eef0
+  classDef gate fill:#3a1418,stroke:#e0606a,color:#f8d8da
+  classDef client fill:#1a1a1a,stroke:#888,color:#ddd,stroke-dasharray:4 3
+  style P0 fill:transparent,stroke:#888,stroke-dasharray:3 3
+  style P10 fill:transparent,stroke:#888,stroke-dasharray:3 3
+  style P12 fill:transparent,stroke:#888,stroke-dasharray:3 3
+  style P15 fill:transparent,stroke:#888,stroke-dasharray:3 3
+  style P18 fill:transparent,stroke:#888,stroke-dasharray:3 3
+  style P2 fill:transparent,stroke:#888,stroke-dasharray:3 3
+  style P5 fill:transparent,stroke:#888,stroke-dasharray:3 3
+```
+
+> Mermaid 会自动排版，所以这张图和原图的布局不同。原样 1:1 的泳道图请看[可交互的方案演示](https://htmlpreview.github.io/?https://github.com/zhaozimin/orca-sop-swimlane/blob/main/docs/%E6%96%B9%E6%A1%88/%E6%96%B9%E6%A1%88.html)。
+
+**然后逐步检查这份 HTML。** 拿着文字 SOP 一步一步对照：
+
+- 每一步是不是原来的意思，谁做有没有分错
+- 依赖关系对不对，并行的步骤是否真的可以同时做
+- 该由我拍板的地方，有没有画成关卡
+- 产出文件的位置和名字，是否和文字 SOP 一致
+
+有问题就让 AI 改 `flow_steps.py`，再重新生成 HTML。**SOP 和流程都确认无误后，才进入阶段三。** 这样插件只需要「显示」一个已经正确的流程，不用一边做插件一边改流程。
+
+参考提示词（作者当时的原话没有留存，这是按同样思路写的版本）：
+
+```text
+这是我的 SOP 文字版：<文件路径>。
+请把它整理成一份 HTML 格式的 Bot 团队方案：
+1. 把每一步拆成数据：谁做（我 / 哪个 Bot）、依赖哪几步、交付什么文件放在哪里、做完我对调度 Bot 说哪句话。
+2. 画成泳道图：每个角色一条泳道；要我拍板的步骤标成关卡；能同时做的步骤放进并行区。
+3. 页面里附上逐步清单和每个 Bot 的配置稿。
+流程数据只写在一个文件里，图和清单都从它生成。
+```
+
+### 阶段三：让 AI 把流程写进插件
+
+#### 3.1 原始提示词
+
+阶段二的 HTML 检查无误后，作者把两份 HTML 的路径和下面这段话发给 AI（Claude Code）。路径已脱敏，其余是原话：
 
 ```text
 这是一个新的项目文件夹。我要做一个项目，它是 Orca 这款工具的插件，主要功能是将我的 SOP 可视化。
@@ -77,7 +254,7 @@ Orca 右侧栏的 SOP 泳道图面板。它把一条多 Bot 协作的 SOP 画成
 2. **说清视觉规则。** 绿色表示完成，红色表示进行中，清单勾完表示准备好了。
 3. **先出方案，再写代码。** 要求 AI 先交一份可以点的 HTML 方案，确认是自己想要的，再开工。
 
-### 第 2 步：AI 先读 SOP，再出可交互方案
+#### 3.2 AI 先读 SOP，再出可交互方案
 
 AI 读 SOP HTML 时发现：泳道图不是手画的，而是 `flowchart.py` 从 `flow_steps.py` 画出来的；每个项目已经有一份 `进度.json`。
 
@@ -97,13 +274,13 @@ AI 读 SOP HTML 时发现：泳道图不是手画的，而是 `flowchart.py` 从
 
 另外：原图的关卡节点本来是红色，所以「没轮到」统一变淡，红色只留给「进行中」，两种红色不会混淆。
 
-### 第 3 步：作者确认，AI 开工
+#### 3.3 作者确认，AI 开工
 
 作者回复：「我接受你的这个方案，可以开始执行了。」
 
 AI 先做只读面板，再做清单，最后做代发。每一步都写测试。
 
-### 第 4 步：追问「进行中由谁断定」
+#### 3.4 追问「进行中由谁断定」
 
 插件做好后，作者问了一个关键问题：
 
@@ -125,7 +302,7 @@ AI 先做只读面板，再做清单，最后做代发。每一步都写测试�
 
 新项目也由调度 Bot 运行 `desk.py intake` 创建。插件每次轮询都会扫描，新项目最多 5 秒后出现在下拉框里。项目的最后一步完成后，它自动从下拉框消失。
 
-### 第 5 步：加第三条流程，只加一行配置
+#### 3.5 加第三条流程，只加一行配置
 
 后来作者新增了「内容」流程。插件代码一行没改，只在 `bridge/flows.json` 里登记了一项：
 
@@ -189,7 +366,7 @@ AI 先做只读面板，再做清单，最后做代发。每一步都写测试�
 2. 你的 SOP 已经写成数据：有步骤、角色、依赖关系，最好已经有一份 SOP 文档或 HTML。
 3. 每个项目有一份状态文件（类似 `进度.json`），由一个固定的写者更新。
 
-如果你还没有第 2、3 点，先让 AI 帮你把 SOP 写成 `flow_steps.py` 这样的数据，再做插件。**插件是 SOP 的「显示器」，不是 SOP 本身。**
+如果你还没有第 2、3 点，先按「创作过程」的阶段一、阶段二，把 SOP 写成文字，再让 AI 整理成 `flow_steps.py` 这样的数据并画成 HTML，检查无误后再做插件。**插件是 SOP 的「显示器」，不是 SOP 本身。**
 
 ### 交给 AI 的提示词
 
@@ -242,6 +419,7 @@ src/
   core/          规则层（sop.ts）、worker 大脑（hub.ts）、外部调用（exec.ts）、发信（send.ts）及测试
   panel/         右侧栏面板：main.ts 决定何时画，view.ts 决定怎么画，style.ts 是样式
 docs/方案/        创作时的可交互方案页（方案.html）、模板和组装脚本
+docs/示例/        阶段一的文字版 SOP 示例（商单创作_SOP.md）
 orca-plugin.json 插件清单：worker 入口、面板、状态栏、四项设置、两项能力
 CLAUDE.md        给 AI 读的项目地图；每个子目录也有一份
 ```

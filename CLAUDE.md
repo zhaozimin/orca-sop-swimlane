@@ -5,7 +5,7 @@ Orca 插件（trusted-worker + 面板 + 状态栏）+ TypeScript（Orca 免构�
 <directory>
 bridge/ - Python 桥：调用调度脚本出泳道图与进度，只读 (flows.json 登记流程；仓库内为示例路径)
 src/ - 插件代码 (2子目录: core/ 规则与 worker 大脑, panel/ 面板)
-docs/ - 方案与设计文档 (1子目录: 方案/)
+docs/ - 方案与设计文档 (2子目录: 方案/ 可交互方案页, 示例/ 文字版 SOP)
 </directory>
 
 <config>
